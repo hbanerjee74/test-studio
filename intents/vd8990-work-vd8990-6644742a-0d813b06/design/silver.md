@@ -65,4 +65,4 @@ per trip with a surrogate key (rejected by `D-05`).
 
 ## History
 
-- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-01..D-07 — terms: none new — approved: pending
+- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-01..D-07 — terms: none new — approved: "Approve the design"

@@ -55,4 +55,4 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 
 ## History
 
-- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-08..D-13 — terms: none new — approved: pending
+- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-08..D-13 — terms: none new — approved: "Approve the design"

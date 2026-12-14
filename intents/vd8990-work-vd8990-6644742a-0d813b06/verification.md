@@ -4,18 +4,18 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 
 # Verification: silver trip conformance and gold revenue marts
 
-`verdict: pending` at `4af9436`: slices `S-01`..`S-08` in execution; no verdict yet.
+`verdict: verified` at `d5acfe1`: all six requirements carry evidence recomputed independently of the models, and every gate that could run at this commit passed; the merge-base holds no dbt project, so the weakening comparison has nothing to compare.
 
 ## Coverage
 
 | Item | Evidence | Expected from | Result | At |
 | --- | --- | --- | --- | --- |
-| `R-01` one shared trip column list and grain across both services | `select service_type, count(*) from silver.int_taxi_trips group by 1` and an `information_schema.columns` read of the built relation | bronze trip table counts (34,049 / 681) profiled from the Domain before any model existed | `unrun` | — |
-| `R-02` four lookups conformed by joins that drop and invent no trip | silver count and the null-description counts, recomputed from bronze directly | bronze left-join counts profiled from the Domain (unmatched payment 46, rate 1,896 + 46) | `unrun` | — |
-| `R-03` revenue is `sum(total_amount)` with negatives kept | `min(total_amount)` and the negative-row count in silver, plus both gold revenue sums | bronze `sum(total_amount)` and negative counts (919,500.62; 409 + 4) | `unrun` | — |
-| `R-04` daily zone mart at date × pickup zone, pooled | row count, date span, revenue, zone-key nulls, coverage sum and the grain test on the built mart | bronze daily rollup profiled from the Domain (909 rows, 7 dates) | `unrun` | — |
-| `R-05` monthly service-type mart with completeness marker | two-row contents, revenue by service, grain test, marker value | bronze monthly rollup (904,100.37 / 15,400.25; 34,049 / 681) | `unrun` | — |
-| `R-06` gold built from silver by aggregation alone | both gold revenue sums and the daily mart's `min`/`max` date | the silver revenue total and date window | `unrun` | — |
+| `R-01` one shared trip column list and grain across both services | `select service_type, count(*) from silver.int_taxi_trips group by 1`; `information_schema.columns` for both staging views against the silver relation; `select distinct *` row comparison | bronze trip table counts profiled from the Domain before any model existed (34,049 / 681) | `pass` — 34,730 = 34,049 + 681; 33 columns, 0 of yellow's 19 and 0 of green's 20 absent from silver; 34,730 distinct rows, 0 duplicates | `d5acfe1` |
+| `R-02` four lookups conformed by joins that drop and invent no trip | silver count and description nulls recomputed from bronze with the same key sets (`RatecodeID`/`rate_code_id`, `payment_type`, `VendorID`/`vendor_id`, `PULocationID`/`DOLocationID`) | bronze left-join profile: unmatched rate 379 yellow, null rate 1,517 yellow / 46 green, null payment 46 green, every other key matched 0 | `pass` — all 34,730 rows kept (no drop, no fan-out); `null_payment_desc` 46 and `null_rate_desc` 1,942 = 1,517 + 46 + 379, exactly the bronze null-plus-unmatched total; 0 null vendor / pickup zone / dropoff zone | `d5acfe1` |
+| `R-03` revenue is `sum(total_amount)` with negatives kept | `sum`, `min(total_amount)` and the negative-row count in silver, plus both gold revenue sums | bronze `sum(total_amount)` 904,100.3699999871 + 15,400.249999999995 and negative counts 409 + 4 | `pass` — silver 919,500.6199999844 with 413 negative rows down to -208.5; daily 919,500.6199999994; monthly 904,100.3699999844 + 15,400.249999999995; all three agree at 2 dp (919,500.62), the tails differing only in the last float digits | `d5acfe1` |
+| `R-04` daily zone mart at date × pickup zone, pooled | row count, date span, zone count, revenue, trip-count and coverage sums, null-zone counts and the grain test on the built mart | bronze daily rollup profiled from the Domain (909 rows, 7 dates) | `pass` — 909 rows over 7 dates and 203 zones; revenue 919,500.6199999994; 34,730 trips; coverage 33,167; 0 null zone key, name or borough; 0 duplicate (`pickup_date`, `pickup_location_id`) | `d5acfe1` |
+| `R-05` monthly service-type mart with completeness marker | the mart's two rows, its grain test and the completeness marker | bronze monthly rollup (904,100.37 / 15,400.25; 34,049 / 681) | `pass` — 2 rows at `2024-01-01`: yellow 34,049 / 904,100.3699999844 / coverage 32,532, green 681 / 15,400.249999999995 / coverage 635; `is_complete_period` false on both, matching the 7-day window; 0 duplicate (`month_start`, `service_type`) | `d5acfe1` |
+| `R-06` gold built from silver by aggregation alone | both gold revenue sums, the marts' `min`/`max` date and the monthly trip counts | the silver totals (34,730 trips, 919,500.6199999844, `2024-01-08`..`2024-01-14`) | `pass` — daily 34,730 trips / 919,500.6199999994; monthly 34,049 + 681 = 34,730 / 919,500.6199999844; both marts span `2024-01-08`..`2024-01-14`, equal to silver | `d5acfe1` |
 
 ## Gate results
 
@@ -29,6 +29,7 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 | S-08 `contract build, nine touched models` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select "stg_yellow_tripdata stg_green_tripdata stg_taxi_zone_lookup stg_payment_type_ref stg_rate_code_ref stg_vendor_ref int_taxi_trips fct_taxi_trips_daily_zone fct_taxi_trips_monthly_service"` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 61, 'success': 9}`; `Done. PASS=70 WARN=0 ERROR=0 SKIP=0`; 0 `contract violation` lines; `DESTINATION_OK: 9 built relation(s)`; invocation `933f3410-0413-480f-ba70-4c53b2b4cc1f`. Manifest shows all nine models with explicit `access` — `public` + `enforced: true` on the two gold marts, `protected` on the six staging models and `int_taxi_trips`. | `9527900` |
 | S-08 `destination` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_dbt_destination.py` | 0 | `DESTINATION_OK: 9 built relation(s) landed in the sandbox ephm_…-0d813b06`. | `9527900` |
 | S-08 `read-back` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_readback_tables.py` | 0 | `READBACK_OK: not applicable — duckdb_local reads views`. | `9527900` |
+| Verification `build` at HEAD | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build` (all nine models) | 0 | `RAN dbt build → dev: dbt exited 0`; `Done. PASS=70 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=70`; `DESTINATION_OK: 9 built relation(s) landed in the sandbox ephm_…-0d813b06`; `READBACK_OK: not applicable — duckdb_local reads views`; `dbt check` results `{'pass': 61, 'success': 9}`, invocation `1cff0ad9-a2ff-425e-8f2a-f05862b8577c`. Log `.agents_tmp/exec/verify-build-head.log`. | `d5acfe1` |
 
 ## Discovery
 

@@ -7,8 +7,11 @@ kinds: [transformation]
 
 ## Basis
 
-- Requirement `7b3574e` — `R-01`..`R-06`, frontmatter `stop-design: approved`.
-- Design `design/silver.md` (D-01..D-07) and `design/gold.md` (D-08..D-13), both at `36f4129`.
+- Requirement `7b3574e` — `R-01`..`R-06`; frontmatter `stop-design: approved` (words "approve"),
+  `stop-breaking-contract: rejected` (words "abort"), `stop-ship: approved`.
+- Design `design/silver.md` (D-01..D-07, amended by D-17..D-20) and `design/gold.md` (D-08..D-13,
+  amended by D-15, D-16 and D-21, with D-14 aborted); the amendment is recorded at `0068a35` and
+  reconciled with the user's answers at `8340dc0` and `1b593dd`.
 - `vdrun dbt baseline` at this commit: `published: false`, `manifests: none` — this platform publishes
   no production manifest and reports no `build_sha`, so the slice list carries no `Baseline build_sha:`.
 - `vdrun orch report coverage --planned <the nine models>`: refused `ORCHESTRATION_UNSUPPORTED` (this
@@ -70,6 +73,16 @@ kinds: [transformation]
   `authoring-and-tests.md` § Docs site (`vdbt docs generate --static`, then copy onto
   `/data/ephm_dbt_docs/static_index.html`); a failure is recorded `DOCS_GENERATE_FAILED` and does not
   change the slice's verdict.
+- **The amendment adds slices S-09..S-12 rather than rewriting S-05..S-08.** The finished slices keep
+  their decisions and evidence as written. The approved amendment changes two silver models
+  (`stg_payment_type_ref`, `int_taxi_trips`), one mart's SQL (`fct_taxi_trips_monthly_service`) and the
+  other's tests (`fct_taxi_trips_daily_zone`), then re-promotes the contracts. `R-01`..`R-06` keep
+  their text, so no slice is reopened under a new `R-NN`; each new slice carries a `Reason:` line
+  naming the design decisions that put it there.
+- **Revenue stays `double` and every check reads it at two decimal places.** D-14's retype to
+  `decimal(18,2)` is aborted and D-21 restores the published `double`, so an acceptance check that
+  compares revenue uses `round(…, 2)` or a 0.01 tolerance rather than float equality — the binary tail
+  the review found is accepted, not asserted away.
 
 ## Slices
 
@@ -367,16 +380,163 @@ kinds: [transformation]
   `verification.md`).
 - **Commit:** properties YAML only.
 
+### S-09 — silver conformance amendment (`stg_payment_type_ref`, `int_taxi_trips`)
+
+- **Serves:** `R-01` (one shared column list, one row per trip record), `R-02` (lookups conformed by
+  joins that drop no trip and invent none).
+- **Reason:** reopened for the approved design amendment — D-17 (payment key renamed
+  `payment_type_id`), D-18 (no-natural-key assumption and exact-duplicate guard), D-19 (local
+  wall-clock date assumption), D-20 (population test pinned per service); review findings S3, S4, S5
+  and S6.
+- **Owning skill:** `generating-dbt-model`.
+- **Design:** D-17, D-18, D-19, D-20; D-02 and D-05 as amended by them.
+- **Blocked by:** S-08 (it edits models already built and contracted).
+- **Writes:** `transformation/models/staging/stg_payment_type_ref.sql` and
+  `stg_payment_type_ref.yml`; `transformation/models/intermediate/int_taxi_trips.sql` and
+  `int_taxi_trips.yml`; `transformation/tests/assert_int_taxi_trips_population.sql` (rewritten); new
+  `transformation/tests/assert_int_taxi_trips_no_exact_duplicates.sql`.
+- **Names later slices rely on:** `payment_type_id` BIGINT — the trip code on `int_taxi_trips` and the
+  key on `stg_payment_type_ref` — replacing `payment_type` on both; `payment_type_desc` unchanged;
+  `pickup_date` / `dropoff_date` documented as local wall-clock dates.
+- **Constraints copied onto this slice:**
+  - D-17: the rename lands at the union only. `stg_yellow_tripdata` and `stg_green_tripdata` keep the
+    source's own `payment_type`; `stg_payment_type_ref` publishes its key as `payment_type_id`; the
+    join reads `on t.payment_type = p.payment_type_id`. Both models are `protected`, so this is not a
+    breaking published change.
+  - D-18: the model description states that the source publishes no natural trip key and that a record
+    is assumed unique per row; the duplicate guard enforces the assumption. No surrogate key is added.
+  - D-19: the `pickup_date` and `dropoff_date` descriptions state they are the local wall-clock
+    calendar date of the naive `TIMESTAMP` the source records — New York local time, no stored offset,
+    no conversion applied.
+  - Both models stay `materialized: view`, `+schema: silver`, `access: protected`, every output
+    expression cast to its declared type.
+- **Tests (by file and name):**
+  - `stg_payment_type_ref.yml`: `unique` and `not_null` move to `payment_type_id`; unit test
+    `stg_payment_type_ref_renames_and_casts` updated to the new key name.
+  - `int_taxi_trips.yml`: the four unit tests (`int_taxi_trips_unions_both_services`,
+    `int_taxi_trips_unmatched_code_keeps_row_and_nulls_description`,
+    `int_taxi_trips_yellow_trip_type_is_null`, `int_taxi_trips_null_payment_and_rate_kept`) updated to
+    `payment_type_id` in both the given rows and the expected rows.
+  - `tests/assert_int_taxi_trips_population.sql`: pins each service separately — `count(*)` and
+    `sum(total_amount)` for yellow against `stg_yellow_tripdata` and for green against
+    `stg_green_tripdata` — so a swapped service, or a dropped row paired with a duplicated one, fails.
+    Revenue compared at two decimal places (D-21).
+  - `tests/assert_int_taxi_trips_no_exact_duplicates.sql` (new): groups over the whole column list and
+    returns any row repeated more than once (D-18).
+- **Check:** `vdbt build --select stg_payment_type_ref int_taxi_trips` (their tests run with them).
+- **Acceptance (`R-01`, `R-02`):** build `CHECKED` and every test passes; 34,730 rows (34,049 yellow /
+  681 green); each service's count and two-decimal revenue equal its staging model; the duplicate
+  guard returns 0 rows; `payment_type_id` present and `payment_type` absent from both relations;
+  payment-description nulls still 46, rate-description nulls 1,942, negative rows 413.
+- **Commit:** the two models, their YAML and both singular tests.
+
+### S-10 — `fct_taxi_trips_monthly_service`: per-service completeness window
+
+- **Serves:** `R-05`, `R-06`.
+- **Reason:** reopened for the approved design amendment — D-15 (each service's completeness window
+  computed from that service's own trips, superseding D-10's pooled window); review finding accepted
+  by the user.
+- **Owning skill:** `generating-dbt-model`.
+- **Design:** D-15, D-09, D-11, D-12, D-13, D-21.
+- **Blocked by:** S-09.
+- **Writes:** `transformation/models/marts/fct_taxi_trips_monthly_service.sql` and
+  `fct_taxi_trips_monthly_service.yml`.
+- **Names later slices rely on:** the same column list — `month_start` DATE, `service_type` VARCHAR,
+  `trip_count` BIGINT, `revenue` DOUBLE, `trips_with_passenger_count` BIGINT, `is_complete_period`
+  BOOLEAN.
+- **Constraints copied onto this slice:**
+  - The window bounds are grouped by `service_type` and joined to the month-service rows on
+    `service_type`, so a service whose horizon starts late or ends early is marked incomplete
+    independently of the other.
+  - `month_start` stays `cast(date_trunc('month', pickup_date) as date)`; `is_complete_period` stays
+    `cast(<predicate> as boolean)`.
+  - Revenue keeps its published type: `cast(sum(total_amount) as double)` (D-21). Its description says
+    the column is a binary floating-point sum of `total_amount`, so it can carry a tail beyond the
+    cent and should be compared at two decimal places rather than for exact money equality.
+  - `materialized: table`, `+schema: gold`, `access: public`, `contract: { enforced: true }`, a
+    `data_type` on every column, `not_null` on the grain and count columns (D-13).
+- **Tests (by file and name):**
+  - `fct_taxi_trips_monthly_service.yml`: the two existing unit tests still hold —
+    `fct_taxi_trips_monthly_service_marks_partial_month_incomplete` and
+    `fct_taxi_trips_monthly_service_marks_full_month_complete`.
+  - `fct_taxi_trips_monthly_service.yml` unit test
+    `fct_taxi_trips_monthly_service_marks_each_service_independently` (new): in one month, one
+    service's rows span the whole month and the other's cover only part of it — the first row is
+    `is_complete_period = true` and the second `false`, the branch D-15 exists for.
+  - `fct_taxi_trips_monthly_service.yml` generic `not_null`: `month_start`, `service_type`,
+    `trip_count`, `revenue`, `trips_with_passenger_count`, `is_complete_period`.
+  - `tests/assert_fct_taxi_trips_monthly_service_grain_unique.sql`: unchanged; zero duplicate
+    (`month_start`, `service_type`) rows.
+- **Check:** `vdbt build --model fct_taxi_trips_monthly_service`.
+- **Acceptance (`R-05`, `R-06`):** 2 rows for 2024-01, yellow 34,049 trips / 904,100.37 revenue /
+  coverage 32,532 and green 681 / 15,400.25 / 635, both `is_complete_period` false, grain test passes,
+  monthly revenue sums to 919,500.62 at two decimal places and reconciles to S-05 and S-06.
+- **Commit:** SQL and YAML together.
+
+### S-11 — `fct_taxi_trips_daily_zone`: warn-level zone tests and the revenue wording
+
+- **Serves:** `R-04`, `R-03`.
+- **Reason:** reopened for the approved design amendment — D-16 (`pickup_zone` and `pickup_borough`
+  checked at `severity: warn`) and D-21 (revenue documented as a float sum).
+- **Owning skill:** `generating-dbt-model`.
+- **Design:** D-16, D-21, D-08, D-11, D-12, D-13.
+- **Blocked by:** S-09.
+- **Writes:** `transformation/models/marts/fct_taxi_trips_daily_zone.yml` only; no SQL change.
+- **Constraints copied onto this slice:**
+  - `pickup_zone` and `pickup_borough` carry `not_null` at `severity: warn`, so a future unmapped
+    location id surfaces as a warning instead of blocking the build; the grain and count columns keep
+    `error` severity (D-16, D-13).
+  - The `revenue` description says the column is a binary floating-point sum of `total_amount` and
+    should be compared at two decimal places; the `data_type` stays `double` (D-21).
+  - Nothing else in the model changes: same grain, same columns, same contract.
+- **Tests (by file and name):** `fct_taxi_trips_daily_zone.yml` gains the warn-level `not_null` on
+  `pickup_zone` and `pickup_borough`; the unit test
+  `fct_taxi_trips_daily_zone_pools_services_and_keeps_negatives`, the error-level `not_null` list and
+  `tests/assert_fct_taxi_trips_daily_zone_grain_unique.sql` are unchanged.
+- **Check:** `vdbt build --model fct_taxi_trips_daily_zone`.
+- **Acceptance (`R-04`):** build `CHECKED`, the two new warn-level tests PASS with 0 nulls in this
+  window, 909 rows over 7 dates, revenue 919,500.62 at two decimal places, coverage 33,167, no null
+  zone key, grain test passes.
+- **Commit:** the properties YAML.
+
+### S-12 — contracts, re-promoted after the amendment
+
+- **Serves:** `R-01`..`R-06` (every model this Intent touched).
+- **Reason:** reopened for the approved design amendment — the models changed under S-09..S-11, so the
+  contract promotion S-08 made no longer describes the built relations.
+- **Owning skill:** `generating-dbt-model` (contracts slice).
+- **Design:** D-13, D-21; procedure
+  `_shared/playbooks/kinds/transformation/references/contracts.md`.
+- **Blocked by:** S-09, S-10, S-11.
+- **Writes:** the properties YAML of the nine models only, where a contract, `data_type` or `access:`
+  must be re-derived from the built relation. No SQL change.
+- **Constraints copied onto this slice:**
+  - `access:` explicit on every model: `protected` on the six staging and the intermediate model,
+    `public` on the two marts.
+  - Re-derive each mart `data_type` from the built relation (`describe`); the rename under S-09 must
+    leave no `payment_type` reference behind.
+  - The base manifest at `d9ff16a` still cannot be materialised (no `transformation` directory there),
+    so the contract diff stays invalid rather than compatible: record the missing evidence in
+    Verification's `## Gate results` and promote nothing on the strength of the models being new.
+  - Run `vdbt build --select` the nine models, then `assert_dbt_destination.py` and
+    `assert_readback_tables.py` as their own commands, recording each command and exit code.
+- **Tests:** the tests of S-02..S-11 re-run under the contract build; no new test file.
+- **Check:** the contract build with the destination and read-back commands from `contracts.md`, or the
+  recorded missing base-manifest evidence where the diff cannot run.
+- **Acceptance:** every touched model's `access:` is explicit; each mart column has a `data_type`; the
+  build reports no `contract violation`; the destination and read-back commands exit 0.
+- **Commit:** properties YAML only.
+
 ## Requirement coverage
 
 | Requirement | Slices |
 | --- | --- |
-| `R-01` | S-01, S-02, S-03, S-04, S-05, S-08 |
-| `R-02` | S-03, S-04, S-05, S-08 |
-| `R-03` | S-05, S-06, S-07 |
-| `R-04` | S-06 |
-| `R-05` | S-07 |
-| `R-06` | S-06, S-07 |
+| `R-01` | S-01, S-02, S-03, S-04, S-05, S-08, S-09, S-12 |
+| `R-02` | S-03, S-04, S-05, S-08, S-09, S-12 |
+| `R-03` | S-05, S-06, S-07, S-10, S-11, S-12 |
+| `R-04` | S-06, S-11, S-12 |
+| `R-05` | S-07, S-10, S-12 |
+| `R-06` | S-06, S-07, S-09, S-10, S-12 |
 
 Every slice's inputs come from an earlier slice or already exist; no slice runs the whole verification
 or opens a pull request.
@@ -395,5 +555,7 @@ or opens a pull request.
 
 ## Frontier
 
-Every slice `S-01`..`S-08` is built, each with its gate row and execution evidence filed; the
-frontier is empty. Verification at this commit is `verifying`'s next step.
+`S-01`..`S-08` are built, each with its gate row and execution evidence filed. The approved design
+amendment (D-15..D-21) reopens the work on both marts and the silver models beneath them, so the
+frontier is `S-09`; `S-10` and `S-11` run after it, and `S-12` closes the amendment by re-promoting
+the contracts. Verification at the resulting commit is `verifying`'s next step.

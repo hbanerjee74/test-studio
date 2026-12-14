@@ -131,3 +131,33 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - Raised: none.
 - Limits: `pickup_zone`/`pickup_borough` are descriptions and carry no `not_null`, as planned — they
   are checked in acceptance instead (0 null zone names).
+
+### S-07 — `fct_taxi_trips_monthly_service`
+
+- Artifact: `transformation/models/marts/fct_taxi_trips_monthly_service.sql`,
+  `fct_taxi_trips_monthly_service.yml`,
+  `transformation/tests/assert_fct_taxi_trips_monthly_service_grain_unique.sql`.
+- Design: D-09, D-10, D-11, D-12, D-13; reads `ref('int_taxi_trips')` only, groups by `month_start`
+  and `service_type`, takes `month_start` as `cast(date_trunc('month', pickup_date) as date)` because
+  `date_trunc` returns `TIMESTAMP` on DuckDB, computes `is_complete_period` from the silver window's
+  `min(pickup_date)`/`max(pickup_date)` against `last_day(month_start)`, and takes `revenue` as
+  `sum(total_amount)` including negatives with `trips_with_passenger_count` as `count(passenger_count)`.
+  `materialized: table`, `+schema: gold`, `access: public`, `contract: { enforced: true }`, a
+  `data_type` on all six columns.
+- Check: `vdbt build --model fct_taxi_trips_monthly_service` `CHECKED`, exit 0; `dbt` exited 0;
+  `Done. PASS=62 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=62` (12 unit tests, 42 data tests,
+  1 table model, 7 view models); `DESTINATION_OK`; `dbt check` results `{'pass': 54, 'success': 8}`,
+  invocation `6951bceb-af59-4642-bb00-c55f1ede213c`. Both D-10 branches pass:
+  `fct_taxi_trips_monthly_service_marks_partial_month_incomplete` and
+  `..._marks_full_month_complete`.
+- Acceptance (`R-05`, `R-06`): 2 rows, 1 `month_start` (`2024-01-01`), 2 `service_type` values —
+  yellow `trip_count` 34,049 / `revenue` 904,100.37 / coverage 32,532; green `trip_count` 681 /
+  `revenue` 15,400.25 / coverage 635; `is_complete_period` false on both, so the 7-day window
+  (`2024-01-08`..`2024-01-14`) is marked incomplete as planned. `sum(trip_count)` 34,730 and
+  `sum(revenue)` 919,500.62 reconcile to S-05's population and to S-06's pooled daily revenue;
+  `sum(trips_with_passenger_count)` 33,167 equals S-06's coverage; `null_grain` 0. The singular grain
+  test found no duplicate (`month_start`, `service_type`).
+- Raised: none.
+- Limits: `revenue` is a DOUBLE sum, so the stored values are 904,100.3699999844 and
+  15,400.249999999995 rather than exact decimals; the acceptance figures above are those values
+  rounded to 2 dp. Equal to, not merely near, the S-06 total at that precision.

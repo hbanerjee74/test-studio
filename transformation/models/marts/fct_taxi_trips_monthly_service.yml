@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: fct_taxi_trips_monthly_service
+    description: >-
+      Monthly revenue by service type. One row per month and service type that holds at least one
+      trip; revenue is the signed sum of `total_amount`, `trips_with_passenger_count` publishes how
+      much of the trip count carries a passenger count, and `is_complete_period` says whether the
+      silver data covers the whole month or only part of it.
+    config:
+      access: public
+      contract:
+        enforced: true
+    columns:
+      - name: month_start
+        description: First calendar day of the month the trips were picked up in; the month half of the grain.
+        data_type: date
+        data_tests:
+          - not_null
+      - name: service_type
+        description: Which taxi service recorded the trips, `yellow` or `green`; the other half of the grain.
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: trip_count
+        description: Number of trips of this service picked up in this month.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue
+        description: >-
+          Signed sum of `total_amount` over those trips, including negative amounts as recorded.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: trips_with_passenger_count
+        description: >-
+          How many of those trips carry a passenger count; the coverage of the passenger-count
+          measure beside the trip count.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: is_complete_period
+        description: >-
+          True only when the data's pickup-date window starts on or before the month's first day and
+          ends on or after its last day, so a month partly covered by the data is marked incomplete.
+        data_type: boolean
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: fct_taxi_trips_monthly_service_marks_partial_month_incomplete
+    description: >-
+      A window that covers only the second week of January sums into one January row marked
+      incomplete, because the window starts after the first of the month.
+    model: fct_taxi_trips_monthly_service
+    given:
+      - input: ref('int_taxi_trips')
+        rows:
+          - service_type: 'yellow'
+            pickup_date: '2024-01-08'
+            passenger_count: 1
+            total_amount: 20.0
+          - service_type: 'yellow'
+            pickup_date: '2024-01-14'
+            passenger_count: null
+            total_amount: 5.0
+    expect:
+      rows:
+        - month_start: '2024-01-01'
+          service_type: 'yellow'
+          trip_count: 2
+          revenue: 25.0
+          trips_with_passenger_count: 1
+          is_complete_period: false
+
+  - name: fct_taxi_trips_monthly_service_marks_full_month_complete
+    description: >-
+      A window that starts on the month's first day and ends on its last day marks the month
+      complete, the other side of the completeness branch.
+    model: fct_taxi_trips_monthly_service
+    given:
+      - input: ref('int_taxi_trips')
+        rows:
+          - service_type: 'green'
+            pickup_date: '2024-01-01'
+            passenger_count: 2
+            total_amount: 10.0
+          - service_type: 'green'
+            pickup_date: '2024-01-31'
+            passenger_count: 3
+            total_amount: -2.5
+    expect:
+      rows:
+        - month_start: '2024-01-01'
+          service_type: 'green'
+          trip_count: 2
+          revenue: 7.5
+          trips_with_passenger_count: 2
+          is_complete_period: true

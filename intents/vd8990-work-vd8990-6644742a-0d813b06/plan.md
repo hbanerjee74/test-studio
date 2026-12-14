@@ -324,6 +324,10 @@ kinds: [transformation]
 - **Acceptance (`R-05`, `R-06`):** 2 rows for 2024-01 with revenue 904,100.37 (yellow) and 15,400.25
   (green), trip counts 34,049 and 681, `is_complete_period` false on both, grain test passes, monthly
   revenue sums to 919,500.62.
+- **Status:** done — `vdbt build --model fct_taxi_trips_monthly_service` `CHECKED`, exit 0
+  (`PASS=62 WARN=0 ERROR=0`); 2 rows on `2024-01-01`, yellow 34,049 / 904,100.37 / coverage 32,532,
+  green 681 / 15,400.25 / coverage 635, `is_complete_period` false on both, monthly sum 919,500.62
+  reconciling to S-05 and S-06, 0 null grain (see `verification.md`).
 - **Commit:** SQL, YAML, singular test.
 
 ### S-08 — contracts (last slice)

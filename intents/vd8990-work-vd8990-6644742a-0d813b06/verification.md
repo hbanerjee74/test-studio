@@ -36,6 +36,19 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - The repository has no `AGENTS.md`; it needs onboarding, which seeds the Domain's conventions (raised in the plan
   and told to the user at S-01).
 
+## Ship
+
+- Currency: `python …/vdrun.py current --at d5acfe1 --target origin/main --record intents/vd8990-work-vd8990-6644742a-0d813b06` → `CURRENT`, exit 0, head `287bc03`; re-run at the commit that records the approval.
+- Kind steps: the transformation playbook's `## Ship` writes nothing — the contracts were promoted in `S-08` and
+  checked under `## Gate results`.
+- `domain sweep: nothing new` — the repository holds no `CONTEXT.md`, glossary or ADR directory and
+  `.openhands/memory/` is empty, so there is no records surface a term or decision could be added to; the missing
+  onboarding is recorded above.
+- Notices carried to the ship stop: Domain CI is not installed (`.workflow/ci-config.yml` and
+  `.github/workflows/vibedata-ci.yml` both missing, `/install-ci`); local git hooks are not installed
+  (`check-hooks` exit 6), so this push ran without the local secret scan and lint and the CI `sql-lint` check is the
+  only SQLFluff check.
+
 ## Execution evidence
 
 ### S-01 — dbt project config (prefactoring)

@@ -86,13 +86,15 @@ decision the code implements; change the code and this list together.
 
 ## Tests
 
-- Generic tests in each model's properties YAML: `unique` on every single-column key,
-  `not_null` on keys and on measures a mart must always populate, and `relationships` from
-  `daily_zone_revenue.pickup_location_id` to `stg_taxi_zone_lookup.location_id`.
+- Generic tests in each model's properties YAML: `unique` on every single-column key and
+  `not_null` on keys and on measures a mart must always populate. No blocking `relationships`
+  test guards `daily_zone_revenue.pickup_location_id`: D-05 keeps a trip whose pickup zone has
+  no lookup row, so a referential gate would fail a wider extract for a row the design requires.
 - Unit tests in the properties YAML for the branches one week of data cannot show: the union
   across services, the unknown-zone coalesce, the zero-tip rule and both sides of the
   incomplete-period flag.
 - Singular SQL tests in `tests/`: the silver trip count against the two bronze counts, each
-  mart's grain, and each mart's conservation of trips and revenue.
+  mart's grain, each mart's conservation of trips and revenue, and a `warn`-severity count of
+  daily rows whose pickup location has no zone lookup — a signal, not a gate, per D-05.
 
 Every model and column carries a description; `vdbt docs generate` renders it.

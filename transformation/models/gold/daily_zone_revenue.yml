@@ -21,13 +21,16 @@ models:
         data_tests:
           - not_null
       - name: pickup_location_id
-        description: "TLC taxi zone where the trips began; keeps the source id even when the zone lookup has no row."
+        description: >
+          TLC taxi zone where the trips began; keeps the source id even when the zone
+          lookup has no row (D-05). Because an unmatched id is a kept row and not a
+          defect, referential integrity is a warn-severity signal, not a gate: the
+          singular test `assert_daily_zone_revenue_unmatched_zone_trips` reports every
+          unmatched id with its trip count and date span without failing the build
+          (D-09).
         data_type: integer
         data_tests:
           - not_null
-          - relationships:
-              to: ref('stg_taxi_zone_lookup')
-              field: location_id
       - name: pickup_borough
         description: "Borough of the pickup zone, coalesced to `Unknown` when the zone lookup has no row for the id."
         data_type: varchar

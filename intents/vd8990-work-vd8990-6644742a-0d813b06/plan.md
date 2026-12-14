@@ -200,6 +200,9 @@ kinds: [transformation]
     `stg_vendor_ref_renames_and_casts`.
 - **Check:** one `vdbt build --model <name>` per model, each recorded with its exit code.
 - **Acceptance:** all four builds `CHECKED`; counts 265 / 7 / 6 / 4 with the key tests passing.
+- **Status:** done — one `vdbt build` over the four models `CHECKED` (PASS=16: 4 unit tests + 8
+  `unique` and `not_null` key tests + 4 views); built counts 265 / 7 / 6 / 4 with unique keys (see
+  `verification.md`).
 - **Commit:** the four models with their YAML and tests.
 
 ### S-05 — `int_taxi_trips` (union and conformed joins)

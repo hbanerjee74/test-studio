@@ -24,6 +24,7 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 | S-01 `project-config` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py parse` | 0 | `RAN dbt parse → dev: dbt exited 0`; manifest holds 6 `bronze` sources and 0 models; `generate_schema_name` registered. Warning listed: 3 unused configuration paths (`models.transformation.staging`, `.intermediate`, `.marts`) because no model exists yet — expected at this slice. | `d22ddeb` |
 | S-02 `stg_yellow_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_yellow_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK` in `ephm_…-0d813b06`. Two unused-config-path warnings (`marts`, `intermediate`) remain until their slices. | `2a9c31d` |
 | S-03 `stg_green_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_green_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK`. | `70de28a` |
+| S-04 `four lookup staging models` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select stg_taxi_zone_lookup stg_payment_type_ref stg_rate_code_ref stg_vendor_ref` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 12, 'success': 4}`; `Done. PASS=16 WARN=0 ERROR=0 SKIP=0`; `DESTINATION_OK: 4 built relation(s)` in `ephm_…-0d813b06`; built counts 265 / 7 / 6 / 4. `vdrun current --at 9b0f9a4 --target origin/main` → `CURRENT`, exit 0. | `9b0f9a4` |
 
 ## Discovery
 
@@ -68,3 +69,18 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
   no such column and S-05 null-fills it, as its plan states.
 - Raised: none.
 - Limits: `not_null` on `trip_type` is not asserted — 46 source rows leave it blank.
+
+### S-04 — the four lookup staging models
+
+- Artifact: `stg_taxi_zone_lookup.{sql,yml}`, `stg_payment_type_ref.{sql,yml}`,
+  `stg_rate_code_ref.{sql,yml}`, `stg_vendor_ref.{sql,yml}` (`9b0f9a4`).
+- Design: D-01, D-04, D-07; 1:1 with `bronze.taxi_zone_lookup` / `payment_type_ref` /
+  `rate_code_ref` / `vendor_ref`, `source()` only, every expression cast (the two code lookups
+  widen INTEGER→BIGINT to match the trip codes).
+- Check: `vdbt build --select` over the four models `CHECKED`, exit 0; `Done. PASS=16 WARN=0 ERROR=0
+  SKIP=0` (4 unit tests + 8 `unique`/`not_null` key tests + 4 views); `DESTINATION_OK`.
+- Acceptance: built counts `stg_taxi_zone_lookup` 265, `stg_payment_type_ref` 7,
+  `stg_rate_code_ref` 6, `stg_vendor_ref` 4 — equal to the bronze lookup profile, with the key
+  `unique`/`not_null` tests passing.
+- Raised: none.
+- Limits: none for this slice.

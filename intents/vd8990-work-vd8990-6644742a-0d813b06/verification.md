@@ -25,6 +25,10 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 | S-02 `stg_yellow_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_yellow_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK` in `ephm_…-0d813b06`. Two unused-config-path warnings (`marts`, `intermediate`) remain until their slices. | `2a9c31d` |
 | S-03 `stg_green_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_green_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK`. | `70de28a` |
 | S-04 `four lookup staging models` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select stg_taxi_zone_lookup stg_payment_type_ref stg_rate_code_ref stg_vendor_ref` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 12, 'success': 4}`; `Done. PASS=16 WARN=0 ERROR=0 SKIP=0`; `DESTINATION_OK: 4 built relation(s)` in `ephm_…-0d813b06`; built counts 265 / 7 / 6 / 4. `vdrun current --at 9b0f9a4 --target origin/main` → `CURRENT`, exit 0. | `9b0f9a4` |
+| S-08 `base manifest at the merge-base` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/diff_manifest_contract.py --materialize d9ff16a844c6 transformation .agents_tmp/exec/base-manifest.json --deps` | 2 | **Missing evidence, not a pass.** `{"error": "materialize d9ff16a844c6 failed: project dir 'transformation' does not exist at revision 'd9ff16a844c6'"}`; `git ls-tree d9ff16a844c6` holds only `README.md` and `sample_data.csv`. Per `contracts.md` an unproducible base manifest makes the contract diff invalid, never compatible, and a model that looks new is no evidence of compatibility: nothing is promoted on that strength and the diff step halts here. | `9527900` |
+| S-08 `contract build, nine touched models` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select "stg_yellow_tripdata stg_green_tripdata stg_taxi_zone_lookup stg_payment_type_ref stg_rate_code_ref stg_vendor_ref int_taxi_trips fct_taxi_trips_daily_zone fct_taxi_trips_monthly_service"` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 61, 'success': 9}`; `Done. PASS=70 WARN=0 ERROR=0 SKIP=0`; 0 `contract violation` lines; `DESTINATION_OK: 9 built relation(s)`; invocation `933f3410-0413-480f-ba70-4c53b2b4cc1f`. Manifest shows all nine models with explicit `access` — `public` + `enforced: true` on the two gold marts, `protected` on the six staging models and `int_taxi_trips`. | `9527900` |
+| S-08 `destination` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_dbt_destination.py` | 0 | `DESTINATION_OK: 9 built relation(s) landed in the sandbox ephm_…-0d813b06`. | `9527900` |
+| S-08 `read-back` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_readback_tables.py` | 0 | `READBACK_OK: not applicable — duckdb_local reads views`. | `9527900` |
 
 ## Discovery
 
@@ -161,3 +165,33 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - Limits: `revenue` is a DOUBLE sum, so the stored values are 904,100.3699999844 and
   15,400.249999999995 rather than exact decimals; the acceptance figures above are those values
   rounded to 2 dp. Equal to, not merely near, the S-06 total at that precision.
+
+### S-08 — contracts across the nine touched models
+
+- Artifact: the properties YAML of `stg_yellow_tripdata`, `stg_green_tripdata`,
+  `stg_taxi_zone_lookup`, `stg_payment_type_ref`, `stg_rate_code_ref`, `stg_vendor_ref`,
+  `int_taxi_trips`, `fct_taxi_trips_daily_zone` and `fct_taxi_trips_monthly_service`. No SQL changed.
+- Design: D-06, D-13; procedure
+  `_shared/playbooks/kinds/transformation/references/contracts.md`.
+- Change: the six staging models gained `config: access: protected`, which they lacked while still
+  declaring a `data_type` per column. `int_taxi_trips` already carried `protected`; both gold marts
+  already carried `public` with `contract: { enforced: true }` and a `data_type` on every column, so
+  no promotion was needed and none was made.
+- `data_type` derivation: `information_schema.columns` for both gold relations returns 7 and 6
+  columns, `DATE`/`BIGINT`/`VARCHAR`/`DOUBLE` and `DATE`/`VARCHAR`/`BIGINT`/`DOUBLE`/`BOOLEAN`
+  respectively — each one matching the `data_type` its YAML declares, so the YAML side needed no
+  correction and no work returned to S-06/S-07.
+- Check: the base manifest could not be materialised at the merge-base
+  `d9ff16a844c6` (exit 2, `project dir 'transformation' does not exist at revision`), so the
+  contract diff is invalid rather than compatible and the diff step halts with that missing evidence
+  in `## Gate results`. The contract build of the nine models then reported `PASS=70 WARN=0
+  ERROR=0`, 0 `contract violation` lines, and `CHECKED`; `assert_dbt_destination.py` and
+  `assert_readback_tables.py` each exited 0 as their own commands.
+- Acceptance: every touched model's `access:` is explicit in the compiled manifest (2 `public` +
+  `enforced`, 7 `protected`); each mart column has a `data_type` matching the built relation; the
+  contract build reports no violation; both assertion commands exit 0.
+- Raised: the missing base manifest is recorded as missing evidence, not as `not applicable` and not
+  as a pass.
+- Limits: with no base project at the merge-base, no breaking-or-compatible verdict on the shape is
+  available from the manifest; the models are new in this Intent, and that is not evidence of
+  compatibility.

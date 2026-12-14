@@ -357,6 +357,14 @@ kinds: [transformation]
   from contracts.md, or the recorded missing base-manifest evidence where the diff cannot run.
 - **Acceptance:** every touched model's `access:` is explicit; each mart column has a `data_type` and
   the build reports no `contract violation`; destination and read-back commands exit 0.
+- **Status:** done — six staging models given `access: protected`; manifest shows 2 `public` +
+  `enforced` and 7 `protected`. Base manifest at `d9ff16a844c6` unproducible (exit 2, no
+  `transformation` dir), recorded as missing evidence, so the contract diff is invalid rather than
+  compatible and nothing was promoted on that basis. Contract build `CHECKED`, exit 0,
+  `PASS=70 WARN=0 ERROR=0`, 0 `contract violation`; `assert_dbt_destination.py` exit 0
+  (`DESTINATION_OK: 9 built relation(s)`), `assert_readback_tables.py` exit 0 (`READBACK_OK`).
+  Mart `data_type`s re-derived from `information_schema.columns` and matching the YAML (see
+  `verification.md`).
 - **Commit:** properties YAML only.
 
 ## Requirement coverage
@@ -387,4 +395,5 @@ or opens a pull request.
 
 ## Frontier
 
-Start at **S-01**. Hand off to `executing-the-plan`.
+Every slice `S-01`..`S-08` is built, each with its gate row and execution evidence filed; the
+frontier is empty. Verification at this commit is `verifying`'s next step.

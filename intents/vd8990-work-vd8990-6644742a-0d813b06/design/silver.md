@@ -99,4 +99,4 @@ per trip with a surrogate key (rejected by `D-05`).
 - 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: payment key
   renamed `payment_type_id` at the union, exact-duplicate guard and no-natural-key assumption added,
   local wall-clock date assumption documented, population test pinned per service — D-17, D-18, D-19,
-  D-20 — terms: none new — approved: pending (design stop)
+  D-20 — terms: none new — approved: "approve"

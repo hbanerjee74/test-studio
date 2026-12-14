@@ -93,4 +93,4 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 - 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: the
   completeness window made per service, the zone columns given a warn-level `not_null`, and the
   `revenue` retype withdrawn because it is a breaking change — D-15, D-16, D-21 (D-14 aborted) —
-  terms: none new — approved: pending (design stop); breaking-contract answer: "abort"
+  terms: none new — approved: "approve" (design stop); breaking-contract answer: "abort" (rejected)

@@ -5,13 +5,14 @@ intent: 8a593909-b5d2-425e-9154-14178747d60a
 # Verification: silver and gold taxi models, remediation of critic review `ref-vd8990-29c0d92e`
 
 `verdict: verified` at `d4b1e72d7bd838eff7f7b659758d467bd5d00174`: every `R-NN` has independent
-evidence, the full `vdbt build --verify` gate is green at that commit, and the gates that could not
-run are recorded `unverified` with their reasons.
+evidence, the full `vdbt build --verify` gate is green at that commit, the gates that do not apply
+are recorded `not applicable` with their reasons, and the one Domain gate with no command is
+`unverified` with its reason.
 
 Integration target: `main` (`git ls-remote --symref origin HEAD` → `refs/heads/main`; no open pull
 request names a base). `git fetch origin main` → merge-base
 `d9ff16a844c6ec0dd134927cc024c592ceac916f`; `git rev-list --left-right --count origin/main...HEAD`
-→ `0	7`: 7 ahead, 0 behind, no rebase needed.
+→ `0` behind (`7` ahead at `d4b1e72`, plus the verdict commits), so no rebase was needed.
 
 ## Coverage
 
@@ -50,12 +51,18 @@ request names a base). `git fetch origin main` → merge-base
 | Weakening comparison against merge-base | `git diff --name-only d9ff16a..HEAD`; read of both test versions | n/a | pass with note — merge-base `d9ff16a` carries no dbt project, so no pre-existing test or contract exists to weaken; the one removed gate (blocking `relationships` on `daily_zone_revenue.pickup_location_id`) is covered by design D-05 in `gold-daily-zone-revenue.md` and `transformation-tests.md`, replaced by the warn-severity unmatched-zone test (proved non-vacuous: 0 rows on this extract, 1 after injecting a missing id) | `d4b1e72` |
 | Dev-artifact scan | `grep -rInE "dev_mode\|add_limit\(\|ephm_vd\|profiles\.yml" transformation` | 0 | pass — every hit is in gitignored `target/` or a benign comment (`README.md:22`, `dbt_project.yml:6`); no `dev_mode`, no `add_limit()`, no committed profile or target edit | `d4b1e72` |
 | Baseline cross-check | `vdrun dbt baseline` | 0 | not applicable — `published:false`, `manifests:none`; this platform publishes no production manifest, so a contract delta diffs against the merge-base and any manifest-reading check is inapplicable | `d4b1e72` |
-| Orchestration coverage | `vdrun orch report coverage --authored` | 3 | unverified — `ORCHESTRATION_UNSUPPORTED`: the Domain's Orchestrator is `none`, which has no repository reader here (a gap, not an empty list) | `d4b1e72` |
-| Project audit (`dbt_project_evaluator`) | package not installed (`dbt_packages` and `packages.yml` absent) | n/a | unverified — the package is not installed, so the audit has no runner; the doc coverage such a gate checks is covered by the R-08 YAML scan | `d4b1e72` |
+| Orchestration coverage | `vdrun orch report coverage --authored` | 3 | not applicable — `ORCHESTRATION_UNSUPPORTED`: the Domain's Orchestrator is `none`, which has no repository reader here; the playbook records this `not applicable` (a gap, not an empty list) | `d4b1e72` |
+| Project audit (`dbt_project_evaluator`) | package not installed (`dbt_packages` and `packages.yml` absent) | n/a | not applicable — `dbt_project_evaluator` is not installed, so the playbook records `not applicable` and runs nothing; the doc coverage it checks is covered by the R-08 YAML scan | `d4b1e72` |
+| Refactor equivalence | no restructuring against a prior built project | n/a | not applicable — merge-base `d9ff16a` carries no dbt project, so there is no prior build to compare | `d4b1e72` |
+| Logical Model contract | no design record carries `## Logical Model` | n/a | not applicable — none does; the design history records `terms: none new` | `d4b1e72` |
+| Semantic model | no `logical-model/` directory in the repository | n/a | not applicable — the Domain holds no `logical-model/` and this intent touched no mapped boundary model | `d4b1e72` |
+| Ontology | no `ontology/` directory in the repository | n/a | not applicable — the Domain holds no `ontology/` and no Ossie mapping references this change | `d4b1e72` |
+| Data contract (ODCS) | no `contracts/` or ODCS files in the repository | n/a | not applicable — no ODCS contract file exists and this intent touched no contract relation | `d4b1e72` |
+| Canonical declarations | none of the three canonical artifacts touched | n/a | not applicable — no logical-model, semantic-model or ontology artifact changed | `d4b1e72` |
 | Words — descriptions, design decisions, README agree with the built relations | read `README.md`, model YAMLs and design records against `information_schema` and the reconciliation queries | 0 | pass — every README number recomputed: 34049+681=34730, revenue 919500.62, 1058 daily rows, 2 monthly rows, lookups 265/7/6/4, 7 days 2024-01-08..14, `is_incomplete_period=true`; materializations and access match the built relations (6 views, `trips` + 2 gold tables) | `d4b1e72` |
-| Scope — nothing outside the slices' files changed | `git diff --name-only d9ff16a..HEAD` | 0 | pass — 33 files: `transformation/` plus this intent's `requirement.md`, six design records, `plan/slices.md` and `verification.md`; `sample_data.csv`, root `README.md` and `bronze` untouched | `d4b1e72` |
+| Scope — nothing outside the slices' files changed | `git diff --name-only d9ff16a..HEAD` | 0 | pass — 34 files: 25 under `transformation/` plus this intent's `requirement.md`, six design records, `plan/slices.md` and `verification.md`; `sample_data.csv`, root `README.md` and `bronze` untouched | `d4b1e72` |
 | Domain's own check-only test and lint commands | `AGENTS.md` absent; no repo map with `commands` | n/a | unverified — the repository has no `AGENTS.md` and no repo-map `commands`, so there is no Domain check to run; nothing else was substituted | `d4b1e72` |
-| Origin sync / integration target | `git fetch origin main`; `git ls-remote --symref origin HEAD`; `git rev-list --left-right --count origin/main...HEAD` | 0 | pass — target `refs/heads/main`, merge-base `d9ff16a`, `0	7` (7 ahead, 0 behind) | `d4b1e72` |
+| Origin sync / integration target | `git fetch origin main`; `git ls-remote --symref origin HEAD`; `git rev-list --left-right --count origin/main...HEAD` | 0 | pass — target `refs/heads/main`, merge-base `d9ff16a`, `0` behind (`7` ahead at `d4b1e72`, plus the verdict commits), no rebase needed | `d4b1e72` |
 
 ## Discovery
 

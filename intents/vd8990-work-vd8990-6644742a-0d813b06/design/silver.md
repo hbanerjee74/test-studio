@@ -40,7 +40,9 @@ artifacts: [stg_yellow_tripdata, stg_green_tripdata, stg_taxi_zone_lookup, stg_p
   the union in `int_taxi_trips`, and `stg_payment_type_ref` publishes its key under the same name; the
   description column stays `payment_type_desc`. Reason: every other code key the relation publishes
   already ends in `_id`, and renaming at the union keeps the change inside the two models the review
-  named while the trip staging models stay source-aligned. Supersedes the payment-key name `D-02` gave
+  named while the trip staging models stay source-aligned. Not a breaking published change: the rename
+  lands in a `protected` model that no other project can read, and its only consumers are the two gold
+  marts, which `ref()` it but select no payment column. Supersedes the payment-key name `D-02` gave
   the conformed vocabulary. Source: R-01, review finding S5 accepted by the user.
 - `D-18` `int_taxi_trips` documents that the source carries no natural trip key and that a record is
   assumed unique per row, and an exact-duplicate guard groups over the whole column list and returns any

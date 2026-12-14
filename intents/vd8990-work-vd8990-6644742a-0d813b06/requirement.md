@@ -2,7 +2,8 @@
 intent: 0d813b06-7492-4929-843f-87a2503f948f
 kinds: [transformation]
 stop-design: pending
-stop-breaking-contract: pending
+stop-breaking-contract: rejected
+stop-breaking-contract-words: "abort"
 stop-ship: approved
 stop-ship-words: "approve"
 ---
@@ -85,6 +86,7 @@ Sources read for these numbers (as they ran):
 | Monthly mart grain | one row per month × service type | request |
 | Silver grain | one row per trip record | request |
 | Coverage over `passenger_count` | publish the count of rows carrying it beside every aggregate over it | default |
+| Revenue column type | `double` — the source `total_amount` summed as a float; the retype to an exact `decimal(18,2)` was declined as a breaking change | user answer (breaking-contract "abort") |
 
 ## Out of scope
 

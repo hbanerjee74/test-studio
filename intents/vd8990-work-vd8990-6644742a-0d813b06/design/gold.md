@@ -26,15 +26,16 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 - `D-13` Both marts materialise as `table` with an enforced contract, an explicit data type on every
   column, `unique` on the full grain and `not_null` on every grain and count column. Source: R-04,
   R-05, layer-roles gold convention.
-- `D-14` Both marts publish `revenue` as `decimal(18,2)`: each trip's `total_amount` is cast to
-  `decimal(18,2)` before the aggregate and the sum is cast to `decimal(18,2)` again, and both contracts
-  declare `data_type: decimal(18,2)`. Reason: a money measure summed as a binary float carries a tail
-  that is not exact to the cent (measured in the Verification), and casting at the row and then
-  summing keeps the daily mart's revenue exactly equal to the monthly mart's total. Supersedes the
-  `double` revenue type `D-11` and `D-13` published. The baseline publishes no production manifest and
-  the merge-base commit `d9ff16a` holds no dbt project, so the contract delta cannot be diffed and the
-  retype is treated as breaking: it rides the design stop with `abort` offered first. Source: R-03,
-  R-06, review finding accepted by the user.
+- `D-14` **Aborted — does not ship.** Both marts were to publish `revenue` as `decimal(18,2)`: each
+  trip's `total_amount` cast to `decimal(18,2)` before the aggregate and the sum cast to
+  `decimal(18,2)` again, with both contracts declaring `data_type: decimal(18,2)`. Reason it was
+  proposed: a money measure summed as a binary float carries a tail that is not exact to the cent. The
+  baseline publishes no production manifest and the merge-base commit `d9ff16a` holds no dbt project,
+  so the contract delta could not be diffed and the retype was treated as breaking; the
+  `breaking-contract` stop offered `abort` first and the user chose it, so the retype is withdrawn and
+  `D-21` states what the marts publish instead. Supersedes, and is in turn superseded by, the `double`
+  revenue type `D-11` and `D-13` published. Source: R-03, R-06, review finding; withdrawn by the user's
+  breaking-contract answer "abort".
 - `D-15` Each service's completeness window is computed from that service's own trips — the minimum
   and maximum pickup date grouped by `service_type` and joined to the month-service rows on
   `service_type` — so a service whose horizon starts late or ends early is marked incomplete
@@ -45,6 +46,13 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
   `fct_taxi_trips_daily_zone`, so an unmapped location id in a later load surfaces as a warning
   instead of blocking the build. Reason: the grain test cannot see an unmapped id, and the grain and
   count columns keep `error` severity. Source: R-04, review finding accepted by the user.
+- `D-21` Both marts keep publishing `revenue` as `double` — the signed `sum` of each trip's
+  `total_amount` over the grain — because retyping a published column is a breaking change and the user
+  aborted that retype at the `breaking-contract` stop. The residual is accepted rather than hidden: the
+  sum carries a binary-float tail beyond the cent, the column is documented as a float sum rather than
+  as an exact money amount, and every check that reads it compares at two decimal places. Supersedes
+  `D-14`; restores the revenue type `D-11` and `D-13` published. Source: R-03, R-06, user's
+  breaking-contract answer "abort".
 
 ## Grain
 
@@ -66,8 +74,9 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 - Emitting a zero row for a zone-day or month-service with no trips — the marts publish only periods
   and members that hold trips, and a zero row would overstate coverage.
 - Dropping the cut-short month — the user chose to keep it marked incomplete.
-- Summing revenue as a `double` — the float sum reproduces the cents but leaves a tail, so the column
-  would publish a value that is not exact to the cent it claims to be.
+- Retyping `revenue` to `decimal(18,2)` (rejected by `D-21`) — exact to the cent, but retyping a
+  published column is a breaking change, and the user aborted it rather than take an expand-contract
+  migration for a mart nothing downstream reads yet.
 - Keeping one pooled completeness window (rejected by `D-15`) — it reports a service complete
   whenever the longer of the two services covers the month.
 - Failing the build on a NULL `pickup_zone` (rejected by `D-16`) — a future unmapped location id is
@@ -81,6 +90,7 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 ## History
 
 - 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-08..D-13 — terms: none new — approved: "Approve the design"
-- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: revenue
-  retyped to `decimal(18,2)`, the completeness window made per service, and the zone columns given a
-  warn-level `not_null` — D-14, D-15, D-16 — terms: none new — approved: pending (design stop)
+- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: the
+  completeness window made per service, the zone columns given a warn-level `not_null`, and the
+  `revenue` retype withdrawn because it is a breaking change — D-15, D-16, D-21 (D-14 aborted) —
+  terms: none new — approved: pending (design stop); breaking-contract answer: "abort"

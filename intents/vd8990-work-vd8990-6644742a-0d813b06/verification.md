@@ -6,6 +6,11 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 
 `verdict: verified` at `d5acfe1`: all six requirements carry evidence recomputed independently of the models, and every gate that could run at this commit passed; the merge-base holds no dbt project, so the weakening comparison has nothing to compare.
 
+Superseded for HEAD: the design amendment at `0068a35`, and the review findings it answers, change
+`int_taxi_trips` and both marts, so this verdict no longer describes the branch and a fresh verdict is
+due once the amended slices are built. The revenue column keeps its `double` type: the retype proposed
+in the review was withdrawn at the `breaking-contract` stop with the answer "abort".
+
 ## Coverage
 
 | Item | Evidence | Expected from | Result | At |

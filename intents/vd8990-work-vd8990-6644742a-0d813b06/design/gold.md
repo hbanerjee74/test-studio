@@ -26,6 +26,25 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 - `D-13` Both marts materialise as `table` with an enforced contract, an explicit data type on every
   column, `unique` on the full grain and `not_null` on every grain and count column. Source: R-04,
   R-05, layer-roles gold convention.
+- `D-14` Both marts publish `revenue` as `decimal(18,2)`: each trip's `total_amount` is cast to
+  `decimal(18,2)` before the aggregate and the sum is cast to `decimal(18,2)` again, and both contracts
+  declare `data_type: decimal(18,2)`. Reason: a money measure summed as a binary float carries a tail
+  that is not exact to the cent (measured in the Verification), and casting at the row and then
+  summing keeps the daily mart's revenue exactly equal to the monthly mart's total. Supersedes the
+  `double` revenue type `D-11` and `D-13` published. The baseline publishes no production manifest and
+  the merge-base commit `d9ff16a` holds no dbt project, so the contract delta cannot be diffed and the
+  retype is treated as breaking: it rides the design stop with `abort` offered first. Source: R-03,
+  R-06, review finding accepted by the user.
+- `D-15` Each service's completeness window is computed from that service's own trips — the minimum
+  and maximum pickup date grouped by `service_type` and joined to the month-service rows on
+  `service_type` — so a service whose horizon starts late or ends early is marked incomplete
+  independently of the other. Supersedes `D-10`, which pooled one window over both services and would
+  mark a short service complete behind a longer one. Source: R-05, review finding accepted by the
+  user.
+- `D-16` `pickup_zone` and `pickup_borough` carry `not_null` at `severity: warn` on
+  `fct_taxi_trips_daily_zone`, so an unmapped location id in a later load surfaces as a warning
+  instead of blocking the build. Reason: the grain test cannot see an unmapped id, and the grain and
+  count columns keep `error` severity. Source: R-04, review finding accepted by the user.
 
 ## Grain
 
@@ -47,6 +66,12 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 - Emitting a zero row for a zone-day or month-service with no trips — the marts publish only periods
   and members that hold trips, and a zero row would overstate coverage.
 - Dropping the cut-short month — the user chose to keep it marked incomplete.
+- Summing revenue as a `double` — the float sum reproduces the cents but leaves a tail, so the column
+  would publish a value that is not exact to the cent it claims to be.
+- Keeping one pooled completeness window (rejected by `D-15`) — it reports a service complete
+  whenever the longer of the two services covers the month.
+- Failing the build on a NULL `pickup_zone` (rejected by `D-16`) — a future unmapped location id is
+  a warning the reader should see, not a reason to withhold the whole mart.
 
 ## Consumers
 
@@ -56,3 +81,6 @@ artifacts: [fct_taxi_trips_daily_zone, fct_taxi_trips_monthly_service]
 ## History
 
 - 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-08..D-13 — terms: none new — approved: "Approve the design"
+- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: revenue
+  retyped to `decimal(18,2)`, the completeness window made per service, and the zone columns given a
+  warn-level `not_null` — D-14, D-15, D-16 — terms: none new — approved: pending (design stop)

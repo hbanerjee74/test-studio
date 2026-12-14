@@ -36,6 +36,28 @@ artifacts: [stg_yellow_tripdata, stg_green_tripdata, stg_taxi_zone_lookup, stg_p
   aggregate the whole trip population. Source: derived.
 - `D-07` Each staging model is named `stg_<bronze table>` and the intermediate model `int_taxi_trips`,
   matching the repository's greenfield prefix convention. Source: layer-roles convention.
+- `D-17` The conformed silver relation publishes the payment code as `payment_type_id`, renamed once at
+  the union in `int_taxi_trips`, and `stg_payment_type_ref` publishes its key under the same name; the
+  description column stays `payment_type_desc`. Reason: every other code key the relation publishes
+  already ends in `_id`, and renaming at the union keeps the change inside the two models the review
+  named while the trip staging models stay source-aligned. Supersedes the payment-key name `D-02` gave
+  the conformed vocabulary. Source: R-01, review finding S5 accepted by the user.
+- `D-18` `int_taxi_trips` documents that the source carries no natural trip key and that a record is
+  assumed unique per row, and an exact-duplicate guard groups over the whole column list and returns any
+  row repeated more than once. Reason: the population test alone carries a duplicated record forward,
+  so the assumption is stated and enforced rather than implied. Supersedes the "proven by population
+  conservation rather than by a key" claim in `D-05`; no surrogate key is added. Source: R-01, review
+  finding S4 accepted by the user.
+- `D-19` `pickup_date` and `dropoff_date` are the local wall-clock calendar dates of the naive
+  `TIMESTAMP` values the source records (New York local time, no stored offset); no timezone conversion
+  is applied, so the date is the local service date, and the assumption is documented on both columns.
+  Supersedes the date-derivation sentence of `D-03`. Source: R-01, review finding S6 accepted by the
+  user.
+- `D-20` The population conservation test pins each service separately — `count(*)` and
+  `sum(total_amount)` for yellow against `stg_yellow_tripdata` and for green against
+  `stg_green_tripdata` — so one service swapped for the other, or a dropped row paired with a
+  duplicated one, fails rather than hiding inside a matching grand total. Source: R-01, R-02, review
+  finding S3 accepted by the user.
 
 ## Grain
 
@@ -57,6 +79,12 @@ per trip with a surrogate key (rejected by `D-05`).
   R-02 (see the Verification profiling).
 - Carrying the lookup descriptions from bronze with `coalesce` to a literal such as `'unknown'` — it
   would relabel a missing entry as data, against R-02.
+- Renaming the payment code in the two trip staging models as well (rejected by `D-17`) — the rename
+  belongs at the union and in the lookup, so the staging layer keeps the source's own column name and
+  the change stays inside the two models the review named.
+- Adding a surrogate trip key so the duplicate guard becomes a key test (rejected by `D-18`) — the
+  source publishes no key, and a hash over the business columns collides on legitimately identical
+  trips.
 
 ## Consumers
 
@@ -66,3 +94,7 @@ per trip with a surrogate key (rejected by `D-05`).
 ## History
 
 - 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — created — D-01..D-07 — terms: none new — approved: "Approve the design"
+- 2026-12-14 — 0d813b06-7492-4929-843f-87a2503f948f — amended for the review findings: payment key
+  renamed `payment_type_id` at the union, exact-duplicate guard and no-natural-key assumption added,
+  local wall-clock date assumption documented, population test pinned per service — D-17, D-18, D-19,
+  D-20 — terms: none new — approved: pending (design stop)

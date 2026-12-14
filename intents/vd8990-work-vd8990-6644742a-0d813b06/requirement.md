@@ -1,8 +1,8 @@
 ---
 intent: 0d813b06-7492-4929-843f-87a2503f948f
 kinds: [transformation]
-stop-design: approved
-stop-design-words: "Approve the design"
+stop-design: pending
+stop-breaking-contract: pending
 stop-ship: approved
 stop-ship-words: "approve"
 ---

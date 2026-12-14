@@ -22,6 +22,7 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 | Gate | Command | Exit | Outcome | At |
 | --- | --- | --- | --- | --- |
 | S-01 `project-config` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py parse` | 0 | `RAN dbt parse → dev: dbt exited 0`; manifest holds 6 `bronze` sources and 0 models; `generate_schema_name` registered. Warning listed: 3 unused configuration paths (`models.transformation.staging`, `.intermediate`, `.marts`) because no model exists yet — expected at this slice. | `d22ddeb` |
+| S-02 `stg_yellow_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_yellow_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK` in `ephm_…-0d813b06`. Two unused-config-path warnings (`marts`, `intermediate`) remain until their slices. | `2a9c31d` |
 
 ## Discovery
 
@@ -39,3 +40,16 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - Raised: none.
 - Limits: no model exists, so no data test was run and none is reported green; the three unused-config-path
   warnings are listed above and clear once the first model in each folder exists.
+### S-02 — `stg_yellow_tripdata` (tracer bullet)
+
+- Artifact: `transformation/models/staging/stg_yellow_tripdata.sql`, `stg_yellow_tripdata.yml`.
+- Design: D-02, D-07; 1:1 with `bronze.yellow_tripdata`, `source()` only, every expression cast, every
+  column described.
+- Check: `vdbt compile --select stg_yellow_tripdata` exit 0 (resolved to the sandbox
+  `bronze.yellow_tripdata`); `vdbt build --model stg_yellow_tripdata` `CHECKED`, exit 0;
+  `Done. PASS=10 WARN=0 ERROR=0 SKIP=0` (1 unit test + 8 `not_null` generic tests + 1 view).
+- Acceptance: `select count(*) from silver.stg_yellow_tripdata` = 34,049; 3 vendors;
+  `min(pickup_at)` = `2024-01-08T00:00:26`, `max(pickup_at)` = `2024-01-14T23:58:58`.
+- Raised: none (the two unused-config-path warnings are the not-yet-built `marts`/`intermediate`
+  folders).
+- Limits: none for this slice.

@@ -144,6 +144,9 @@ kinds: [transformation]
 - **Acceptance:** the build is `CHECKED` and every test passes; `select count(*)` from the built view
   is 34,049.
 - **Commit:** SQL, YAML and tests together.
+- **Status:** done — `vdbt build --model stg_yellow_tripdata` `CHECKED` (PASS=10, 8 data tests + 1
+  unit test); `select count(*)` = 34,049 at `2024-01-08`..`2024-01-14`; evidence filed in
+  `verification.md`.
 
 ### S-03 — `stg_green_tripdata`
 

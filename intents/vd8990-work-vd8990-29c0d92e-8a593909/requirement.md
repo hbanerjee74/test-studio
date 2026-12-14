@@ -3,7 +3,8 @@ intent: 8a593909-b5d2-425e-9154-14178747d60a
 kinds: [transformation]
 stop-design: approved
 stop-design-words: "Do requirements, design and build without asking questions: make reasonable assumptions and document them in the repository."
-stop-ship: pending
+stop-ship: approved
+stop-ship-words: "Approve shipping"
 ---
 
 # Requirement: silver and gold taxi models over the bronze tables

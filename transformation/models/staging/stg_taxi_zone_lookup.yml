@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: stg_taxi_zone_lookup
+    description: >-
+      One row per TLC taxi zone id from `bronze.taxi_zone_lookup`, renamed and cast. Joined
+      twice in `int_taxi_trips`, on pickup and on dropoff location.
+    columns:
+      - name: location_id
+        description: TLC taxi zone id; the natural key of this reference.
+        data_type: bigint
+        data_tests:
+          - unique
+          - not_null
+      - name: borough
+        description: New York City borough the zone belongs to.
+        data_type: varchar
+      - name: zone
+        description: TLC zone name.
+        data_type: varchar
+      - name: service_zone
+        description: Service zone grouping the TLC assigns to the zone (for example EWR or Boro Zone).
+        data_type: varchar
+
+unit_tests:
+  - name: stg_taxi_zone_lookup_renames_and_casts
+    description: Renames and casts every selected column.
+    model: stg_taxi_zone_lookup
+    given:
+      - input: source('bronze', 'taxi_zone_lookup')
+        rows:
+          - LocationID: 4
+            Borough: 'Queens'
+            Zone: 'Alphabet City'
+            service_zone: 'Yellow Zone'
+    expect:
+      rows:
+        - location_id: 4
+          borough: 'Queens'
+          zone: 'Alphabet City'
+          service_zone: 'Yellow Zone'

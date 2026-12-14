@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_vendor_ref
+    description: >-
+      One row per vendor id from `bronze.vendor_ref`, renamed and cast to the trips' vendor
+      type. Left-joined onto trips, so a code with no entry keeps the trip and a NULL name.
+    columns:
+      - name: vendor_id
+        description: Vendor identifier; join key to the trips' `vendor_id`.
+        data_type: integer
+        data_tests:
+          - unique
+          - not_null
+      - name: vendor_name
+        description: Human-readable vendor name.
+        data_type: varchar
+
+unit_tests:
+  - name: stg_vendor_ref_renames_and_casts
+    description: Renames and casts every selected column.
+    model: stg_vendor_ref
+    given:
+      - input: source('bronze', 'vendor_ref')
+        rows:
+          - vendor_id: 2
+            vendor_name: 'Curb Mobility'
+    expect:
+      rows:
+        - vendor_id: 2
+          vendor_name: 'Curb Mobility'

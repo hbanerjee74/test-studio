@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_rate_code_ref
+    description: >-
+      One row per rate code id from `bronze.rate_code_ref`, renamed and cast to the trip
+      vocabulary's type. Left-joined onto trips, so a code with no entry keeps the trip and a
+      NULL description.
+    columns:
+      - name: rate_code_id
+        description: Rate code id; join key to the trips' `rate_code_id`.
+        data_type: bigint
+        data_tests:
+          - unique
+          - not_null
+      - name: rate_code_desc
+        description: Human-readable description of the rate code.
+        data_type: varchar
+
+unit_tests:
+  - name: stg_rate_code_ref_renames_and_casts
+    description: Casts the INTEGER code to BIGINT and keeps the description.
+    model: stg_rate_code_ref
+    given:
+      - input: source('bronze', 'rate_code_ref')
+        rows:
+          - rate_code_id: 2
+            rate_code_desc: 'JFK'
+    expect:
+      rows:
+        - rate_code_id: 2
+          rate_code_desc: 'JFK'

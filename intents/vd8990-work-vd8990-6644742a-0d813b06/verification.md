@@ -34,6 +34,7 @@ in the review was withdrawn at the `breaking-contract` stop with the answer "abo
 | S-08 `contract build, nine touched models` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select "stg_yellow_tripdata stg_green_tripdata stg_taxi_zone_lookup stg_payment_type_ref stg_rate_code_ref stg_vendor_ref int_taxi_trips fct_taxi_trips_daily_zone fct_taxi_trips_monthly_service"` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 61, 'success': 9}`; `Done. PASS=70 WARN=0 ERROR=0 SKIP=0`; 0 `contract violation` lines; `DESTINATION_OK: 9 built relation(s)`; invocation `933f3410-0413-480f-ba70-4c53b2b4cc1f`. Manifest shows all nine models with explicit `access` — `public` + `enforced: true` on the two gold marts, `protected` on the six staging models and `int_taxi_trips`. | `9527900` |
 | S-08 `destination` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_dbt_destination.py` | 0 | `DESTINATION_OK: 9 built relation(s) landed in the sandbox ephm_…-0d813b06`. | `9527900` |
 | S-08 `read-back` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/assert_readback_tables.py` | 0 | `READBACK_OK: not applicable — duckdb_local reads views`. | `9527900` |
+| S-09 `silver conformance amendment` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --select "stg_payment_type_ref int_taxi_trips"` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 19, 'success': 2}`; `Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21`; `DESTINATION_OK: 2 built relation(s)` in `ephm_…-0d813b06`; invocation `413583f7-796c-48f0-895f-6461a4d06eec`. `vdrun current --at a1b9cfb --record …` → `CURRENT`, exit 0. Log `.agents_tmp/exec/s09-build.log`. | `a1b9cfb` |
 | Verification `build` at HEAD | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build` (all nine models) | 0 | `RAN dbt build → dev: dbt exited 0`; `Done. PASS=70 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=70`; `DESTINATION_OK: 9 built relation(s) landed in the sandbox ephm_…-0d813b06`; `READBACK_OK: not applicable — duckdb_local reads views`; `dbt check` results `{'pass': 61, 'success': 9}`, invocation `1cff0ad9-a2ff-425e-8f2a-f05862b8577c`. Log `.agents_tmp/exec/verify-build-head.log`. | `d5acfe1` |
 
 ## Discovery
@@ -221,3 +222,45 @@ in the review was withdrawn at the `breaking-contract` stop with the answer "abo
 - Limits: with no base project at the merge-base, no breaking-or-compatible verdict on the shape is
   available from the manifest; the models are new in this Intent, and that is not evidence of
   compatibility.
+
+### S-09 — silver conformance amendment
+
+- Artifact: `transformation/models/staging/stg_payment_type_ref.sql` and `stg_payment_type_ref.yml`,
+  `transformation/models/intermediate/int_taxi_trips.sql` and `int_taxi_trips.yml`,
+  `transformation/tests/assert_int_taxi_trips_population.sql` (rewritten) and the new
+  `transformation/tests/assert_int_taxi_trips_no_exact_duplicates.sql`. No mart changed.
+- Design: D-17, D-18, D-19, D-20; D-02 and D-05 as amended by them.
+- Change: the payment code is renamed to `payment_type_id` once, at the union in `int_taxi_trips`
+  (both service selects and the final projection), and `stg_payment_type_ref` publishes its key under
+  the same name, so the lookup join reads `on t.payment_type_id = p.payment_type_id` after the `trips`
+  CTE's rename. `stg_yellow_tripdata` and `stg_green_tripdata` keep the source-aligned
+  `payment_type`, as D-17 requires; `payment_type_desc` is unchanged. The model description states
+  that the source publishes no natural trip key and assumes a record unique per row, and
+  `assert_int_taxi_trips_no_exact_duplicates.sql` groups over the built relation's whole column list
+  and returns any row repeated more than once — no surrogate key is added. `pickup_date` and
+  `dropoff_date` are described as the local wall-clock calendar date of the naive timestamp (New York
+  local time), with no offset stored and no conversion applied. The population test now reads each
+  service's `count(*)` and `sum(total_amount)` from that service's own staging model and full-outer
+  joins it to the same aggregate over `int_taxi_trips` by `service_type`, failing on a count mismatch
+  or on a revenue difference over 0.005, so a swapped service or one service's loss masked by the
+  other fails here.
+- Plan correction: the slice's constraint line originally read `on t.payment_type = p.payment_type_id`,
+  which contradicted its own preceding clause and D-17's rename-at-the-union; corrected in `plan.md`
+  to the join the model builds.
+- Check: `vdbt build --select "stg_payment_type_ref int_taxi_trips"` exit 0, `dbt` exited 0,
+  `Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21` (14 data tests, 5 unit tests,
+  2 view models), `DESTINATION_OK: 2 built relation(s)`, `dbt check` results `{'pass': 19,
+  'success': 2}`, invocation `413583f7-796c-48f0-895f-6461a4d06eec`. The five unit tests —
+  `stg_payment_type_ref_renames_and_casts` and the four `int_taxi_trips` tests — pass against the new
+  key, as do the two singular tests.
+- Acceptance (`R-01`, `R-02`), recomputed in the sandbox: 34,730 rows — 34,049 yellow / 681 green —
+  each service's count and 2-dp revenue equal to its own staging model (yellow 34,049 /
+  904,100.37, green 681 / 15,400.25; `matches: true` on both rows); the duplicate guard returns 0
+  groups and 0 rows; `information_schema.columns` shows `payment_type_id` BIGINT and
+  `payment_type_desc` VARCHAR on both relations with no `payment_type` column; payment-description
+  nulls 46 (all green), rate-description nulls 1,942 (1,896 yellow + 46 green), negative rows 413
+  (409 yellow + 4 green).
+- Raised: none.
+- Limits: revenue is compared at two decimal places because `total_amount` and the `double` sum carry
+  a float tail; the null counts above are the silver relation's, not a re-derivation from bronze, and
+  the bronze-side reconciliation is the `verifying` pass's coverage evidence.

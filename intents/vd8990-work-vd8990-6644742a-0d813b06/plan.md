@@ -401,8 +401,9 @@ kinds: [transformation]
 - **Constraints copied onto this slice:**
   - D-17: the rename lands at the union only. `stg_yellow_tripdata` and `stg_green_tripdata` keep the
     source's own `payment_type`; `stg_payment_type_ref` publishes its key as `payment_type_id`; the
-    join reads `on t.payment_type = p.payment_type_id`. Both models are `protected`, so this is not a
-    breaking published change.
+    join reads `on t.payment_type_id = p.payment_type_id`, because the `trips` CTE has already renamed
+    the column the join matches on. Both models are `protected`, so this is not a breaking published
+    change.
   - D-18: the model description states that the source publishes no natural trip key and that a record
     is assumed unique per row; the duplicate guard enforces the assumption. No surrogate key is added.
   - D-19: the `pickup_date` and `dropoff_date` descriptions state they are the local wall-clock
@@ -428,6 +429,19 @@ kinds: [transformation]
   681 green); each service's count and two-decimal revenue equal its staging model; the duplicate
   guard returns 0 rows; `payment_type_id` present and `payment_type` absent from both relations;
   payment-description nulls still 46, rate-description nulls 1,942, negative rows 413.
+- **Status:** done at `a1b9cfb` — `payment_type` renamed to `payment_type_id` at the union and on the
+  payment lookup (the trip staging models keep the source's `payment_type`); descriptions state the
+  no-natural-key assumption and the local wall-clock dates; the population test is pinned per
+  service; the exact-duplicate guard is added. Check `vdbt build --select "stg_payment_type_ref
+  int_taxi_trips"` exit 0, `PASS=21 WARN=0 ERROR=0`, `CHECKED … {'pass': 19, 'success': 2}`,
+  invocation `413583f7-796c-48f0-895f-6461a4d06eec`. Acceptance recomputed in the sandbox: 34,730
+  rows (34,049 yellow / 681 green), each service matching its own staging model's count and 2-dp
+  revenue, 0 duplicate groups, `payment_type_id` BIGINT present and `payment_type` absent on both
+  relations, 46 null payment descriptions, 1,942 null rate descriptions, 413 negative rows.
+  `vdrun current --at a1b9cfb --record …` → `CURRENT`, exit 0. Evidence in `verification.md`. The
+  join clause above was corrected from `t.payment_type` to `t.payment_type_id`: D-17 renames at the
+  union, so the join matches the renamed column, and the original sentence contradicted its own
+  preceding clause.
 - **Commit:** the two models, their YAML and both singular tests.
 
 ### S-10 — `fct_taxi_trips_monthly_service`: per-service completeness window
@@ -555,7 +569,8 @@ or opens a pull request.
 
 ## Frontier
 
-`S-01`..`S-08` are built, each with its gate row and execution evidence filed. The approved design
-amendment (D-15..D-21) reopens the work on both marts and the silver models beneath them, so the
-frontier is `S-09`; `S-10` and `S-11` run after it, and `S-12` closes the amendment by re-promoting
-the contracts. Verification at the resulting commit is `verifying`'s next step.
+`S-01`..`S-08` are built, each with its gate row and execution evidence filed, and `S-09` is built at
+`a1b9cfb` (`CURRENT`). The approved design amendment (D-15..D-21) now reopens the two marts beneath
+the amended silver relation, so the frontier is `S-10` and `S-11`, which are unblocked and touch
+different models; `S-12` closes the amendment by re-promoting the contracts once both have built.
+Verification at the resulting commit is `verifying`'s next step.

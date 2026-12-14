@@ -75,7 +75,9 @@ request names a base). `git fetch origin main` → merge-base
   comparison unless `--target origin/main` is passed; the sync above was read from git directly.
 - **Prior results were reused only where current.** `vdrun current --at 2176e72 --target origin/main
   --record …/verification.md --record …/plan/slices.md` → `current: true`, `moved: []`; the build
-  gate was still re-run fresh at `d4b1e72` rather than cited across the remediation commit.
+  gate was still re-run fresh at `d4b1e72` rather than cited across the remediation commit. At the
+  verdict commit, `vdrun current --at d4b1e72 --target origin/main` → `current: true`,
+  `head c523dd0`, `moved: []`.
 
 ## Execution evidence
 

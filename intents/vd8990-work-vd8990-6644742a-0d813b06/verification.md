@@ -48,6 +48,13 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
   `.github/workflows/vibedata-ci.yml` both missing, `/install-ci`); local git hooks are not installed
   (`check-hooks` exit 6), so this push ran without the local secret scan and lint and the CI `sql-lint` check is the
   only SQLFluff check.
+- Ship stop: `stop-ship: approved` with the words "approve", recorded at `1db17e0`; currency re-checked at that
+  commit → `{"status": "ok", "at": "1db17e0", "current": true, "moved": [], "exit": 0}`.
+- Pull request: https://github.com/hbanerjee74/test-studio/pull/2 — `gh pr view 2 --json number,url,state,headRefName,baseRefName`
+  returned `state: OPEN`, `headRefName: intent/vd8990-work-vd8990-6644742a-0d813b06`, `baseRefName: main`, exit 0.
+  Target resolved and fetched as `origin/main` = `d9ff16a844c6ec0dd134927cc024c592ceac916f`; `gh pr list --head
+  intent/vd8990-work-vd8990-6644742a-0d813b06 --state open` returned `[]` before creation, so the PR is new rather
+  than reused.
 
 ## Execution evidence
 

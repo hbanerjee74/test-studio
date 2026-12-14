@@ -1,0 +1,169 @@
+version: 2
+
+models:
+  - name: stg_yellow_tripdata
+    description: >-
+      One row per yellow taxi trip record from `bronze.yellow_tripdata`, renamed and
+      cast onto the shared trip vocabulary used by both services.
+    columns:
+      - name: vendor_id
+        description: Identifier of the vendor that recorded the trip; join key to `stg_vendor_ref`.
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: pickup_at
+        description: Date and time the meter was engaged.
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        description: Date and time the meter was disengaged.
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: passenger_count
+        description: Number of passengers reported by the driver; NULL when the source did not record one.
+        data_type: bigint
+      - name: trip_distance
+        description: Trip distance in miles as recorded by the meter.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: rate_code_id
+        description: Rate code the trip was charged at; join key to `stg_rate_code_ref`.
+        data_type: bigint
+      - name: store_and_fwd_flag
+        description: Flag recording whether the trip record was held in the vehicle before transmission.
+        data_type: varchar
+      - name: pickup_location_id
+        description: TLC taxi zone id where the trip started; join key to `stg_taxi_zone_lookup`.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: dropoff_location_id
+        description: TLC taxi zone id where the trip ended; join key to `stg_taxi_zone_lookup`.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: payment_type
+        description: Payment type code recorded for the trip; join key to `stg_payment_type_ref`.
+        data_type: bigint
+      - name: fare_amount
+        description: Metered fare in dollars.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: extra
+        description: Miscellaneous extras and surcharges in dollars.
+        data_type: double
+      - name: mta_tax
+        description: Metropolitan Transportation Authority tax in dollars.
+        data_type: double
+      - name: tip_amount
+        description: Tip in dollars.
+        data_type: double
+      - name: tolls_amount
+        description: Tolls paid in dollars.
+        data_type: double
+      - name: improvement_surcharge
+        description: Improvement surcharge in dollars.
+        data_type: double
+      - name: total_amount
+        description: Total amount charged in dollars, including every component.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: congestion_surcharge
+        description: Congestion surcharge in dollars.
+        data_type: double
+      - name: airport_fee
+        description: Airport fee in dollars.
+        data_type: double
+
+unit_tests:
+  - name: stg_yellow_tripdata_renames_casts_and_keeps_nulls
+    description: >-
+      Renames and casts every selected column, and keeps a trip whose payment type,
+      rate code and passenger count are NULL.
+    model: stg_yellow_tripdata
+    given:
+      - input: source('bronze', 'yellow_tripdata')
+        rows:
+          - VendorID: 1
+            tpep_pickup_datetime: '2024-01-08 00:00:26'
+            tpep_dropoff_datetime: '2024-01-08 00:12:00'
+            passenger_count: 2
+            trip_distance: 1.5
+            RatecodeID: 1
+            store_and_fwd_flag: 'N'
+            PULocationID: 4
+            DOLocationID: 7
+            payment_type: 1
+            fare_amount: 10.0
+            extra: 0.5
+            mta_tax: 0.5
+            tip_amount: 2.0
+            tolls_amount: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 14.0
+            congestion_surcharge: 2.5
+            Airport_fee: 0.0
+          - VendorID: 2
+            tpep_pickup_datetime: '2024-01-08 01:00:00'
+            tpep_dropoff_datetime: '2024-01-08 01:10:00'
+            passenger_count: null
+            trip_distance: 0.8
+            RatecodeID: null
+            store_and_fwd_flag: 'N'
+            PULocationID: 132
+            DOLocationID: 236
+            payment_type: null
+            fare_amount: 7.0
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 0.0
+            tolls_amount: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 8.5
+            congestion_surcharge: 2.5
+            Airport_fee: null
+    expect:
+      rows:
+        - vendor_id: 1
+          pickup_at: '2024-01-08 00:00:26'
+          dropoff_at: '2024-01-08 00:12:00'
+          passenger_count: 2
+          trip_distance: 1.5
+          rate_code_id: 1
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 4
+          dropoff_location_id: 7
+          payment_type: 1
+          fare_amount: 10.0
+          extra: 0.5
+          mta_tax: 0.5
+          tip_amount: 2.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 14.0
+          congestion_surcharge: 2.5
+          airport_fee: 0.0
+        - vendor_id: 2
+          pickup_at: '2024-01-08 01:00:00'
+          dropoff_at: '2024-01-08 01:10:00'
+          passenger_count: null
+          trip_distance: 0.8
+          rate_code_id: null
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 132
+          dropoff_location_id: 236
+          payment_type: null
+          fare_amount: 7.0
+          extra: 0.0
+          mta_tax: 0.5
+          tip_amount: 0.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 8.5
+          congestion_surcharge: 2.5
+          airport_fee: null

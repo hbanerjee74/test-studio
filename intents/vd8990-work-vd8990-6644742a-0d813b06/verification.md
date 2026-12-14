@@ -23,6 +23,7 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 | --- | --- | --- | --- | --- |
 | S-01 `project-config` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py parse` | 0 | `RAN dbt parse → dev: dbt exited 0`; manifest holds 6 `bronze` sources and 0 models; `generate_schema_name` registered. Warning listed: 3 unused configuration paths (`models.transformation.staging`, `.intermediate`, `.marts`) because no model exists yet — expected at this slice. | `d22ddeb` |
 | S-02 `stg_yellow_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_yellow_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK` in `ephm_…-0d813b06`. Two unused-config-path warnings (`marts`, `intermediate`) remain until their slices. | `2a9c31d` |
+| S-03 `stg_green_tripdata` | `python /data/default-plugins/vibedata-data-engineering/0.155.1/scripts/vdbt.py build --model stg_green_tripdata` | 0 | `CHECKED dbt build → dev: destination ok, readback ok, results {'pass': 9, 'success': 1}`; `Done. PASS=10 WARN=0 ERROR=0`; `DESTINATION_OK`. | `70de28a` |
 
 ## Discovery
 
@@ -53,3 +54,17 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - Raised: none (the two unused-config-path warnings are the not-yet-built `marts`/`intermediate`
   folders).
 - Limits: none for this slice.
+
+### S-03 — `stg_green_tripdata`
+
+- Artifact: `transformation/models/staging/stg_green_tripdata.sql`, `stg_green_tripdata.yml` (`70de28a`).
+- Design: D-02, D-07; 1:1 with `bronze.green_tripdata`, `source()` only, every expression cast.
+- Check: `vdbt build --model stg_green_tripdata` `CHECKED`, exit 0; `Done. PASS=10 WARN=0 ERROR=0`
+  (1 unit test + 8 `not_null` generic tests + 1 view).
+- Acceptance: `select count(*)` = 681, `min(pickup_at)` = `2024-01-08T01:50:57`, `max(pickup_at)` =
+  `2024-01-14T23:55:14`; `information_schema.columns` matches S-02 name-for-name and type-for-type on
+  the 15 shared columns and the closing `improvement_surcharge`/`total_amount`/`congestion_surcharge`,
+  plus `ehail_fee` (DOUBLE) and `trip_type` (BIGINT). Green carries no `airport_fee`: the source has
+  no such column and S-05 null-fills it, as its plan states.
+- Raised: none.
+- Limits: `not_null` on `trip_type` is not asserted — 46 source rows leave it blank.

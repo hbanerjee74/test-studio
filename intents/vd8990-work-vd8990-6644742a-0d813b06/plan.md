@@ -169,6 +169,9 @@ kinds: [transformation]
 - **Acceptance:** the build is `CHECKED`; `select count(*)` is 681; the column names and types are the
   S-02 names plus `ehail_fee`/`trip_type`.
 - **Commit:** as S-02.
+- **Status:** done — `vdbt build --model stg_green_tripdata` `CHECKED` (PASS=10); `select count(*)` =
+  681 at `2024-01-08`..`2024-01-14`; columns 1–15 and 17–18 match S-02 name and type, plus
+  `ehail_fee`/`trip_type` and no `airport_fee` (green source has none; null-filled in S-05).
 
 ### S-04 — the four lookup staging models (close group)
 

@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >-
+      The Domain's landed NYC taxi data in DuckDB schema `bronze`: the yellow and green
+      trip extracts plus the conformed code and zone lookups.
+    schema: bronze
+    tables:
+      - name: yellow_tripdata
+        description: Yellow taxi trips for one weekly extract, one row per trip.
+      - name: green_tripdata
+        description: Green taxi trips for one weekly extract, one row per trip.
+      - name: taxi_zone_lookup
+        description: Pickup and dropoff zone reference, one row per taxi location id.
+      - name: payment_type_ref
+        description: Payment type code reference, one row per payment type code.
+      - name: rate_code_ref
+        description: Rate code reference, one row per rate code id.
+      - name: vendor_ref
+        description: Vendor reference, one row per vendor id.

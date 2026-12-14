@@ -1,0 +1,29 @@
+name: 'transformation'
+version: '1.0.0'
+config-version: 2
+
+# Read the Intent's dbt profile name; DBT_PROFILE_NAME is set by the runtime.
+profile: "{{ env_var('DBT_PROFILE_NAME', 'default') }}"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  transformation:
+    staging:
+      +materialized: view
+      +schema: silver
+    intermediate:
+      +materialized: view
+      +schema: silver
+    marts:
+      +materialized: table
+      +schema: gold

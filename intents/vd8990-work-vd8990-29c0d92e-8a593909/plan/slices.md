@@ -153,7 +153,11 @@ together; each slice's own relation and tests are named in it.
   `active_dates` 7, window `2024-01-08 .. 2024-01-14`.
 - **Build totals.** `Done. PASS=71 WARN=0 ERROR=0 SKIP=0` (9 models, 59 data tests, 3 unit
   tests); `{"verb": "dbt check", ... "results": {"success": 9, "pass": 62}, "exit": 0}`.
-- **Slice 10 — commit and push.** Recorded below once the evidence commit is pushed.
+- **Slice 10 — commit and push.** `git push origin HEAD` advanced the remote branch
+  `6cbd6d2..7eca0b1`; project commit `75f8c2e`, evidence commit `7eca0b1`, both on
+  `intent/vd8990-work-vd8990-29c0d92e-8a593909`. At the final HEAD, `git status --porcelain`
+  prints nothing and `git log origin/intent/vd8990-work-vd8990-29c0d92e-8a593909..HEAD --oneline`
+  prints nothing (this record's own closing commit is the only later change).
 
 Limits: the daily mart has no `is_incomplete_period` flag by design, so only the monthly mart is
 edge-period tested; the extract is one week, so averages are exercised by unit tests, not by a
@@ -161,5 +165,6 @@ full month.
 
 ## Frontier
 
-No slice is open: every slice's check passed at `75f8c2e` and the evidence above is current at
-that commit. `verifying` is next when the request reaches it.
+**Closed.** All ten slices passed their checks at `75f8c2e`, the work and this evidence are
+committed and pushed, and `vdrun current --at 75f8c2e` still exits 0 with this record named as a
+`--record` document. No slice is open. `verifying` is next when the request reaches it.

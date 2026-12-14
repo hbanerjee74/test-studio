@@ -7,6 +7,8 @@ models:
       the shared trip vocabulary used by both services. The green source records no airport
       fee, so this model has no `airport_fee` column; `int_taxi_trips` null-fills that column
       and null-fills `ehail_fee` on yellow.
+    config:
+      access: protected
     columns:
       - name: vendor_id
         description: Identifier of the vendor that recorded the trip; join key to `stg_vendor_ref`.

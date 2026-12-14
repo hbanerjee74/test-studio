@@ -6,6 +6,8 @@ models:
       One row per rate code id from `bronze.rate_code_ref`, renamed and cast to the trip
       vocabulary's type. Left-joined onto trips, so a code with no entry keeps the trip and a
       NULL description.
+    config:
+      access: protected
     columns:
       - name: rate_code_id
         description: Rate code id; join key to the trips' `rate_code_id`.

@@ -6,6 +6,8 @@ models:
       One row per payment type code from `bronze.payment_type_ref`, renamed and cast to the
       trip vocabulary's type. Left-joined onto trips, so a code with no entry keeps the trip
       and a NULL description.
+    config:
+      access: protected
     columns:
       - name: payment_type
         description: Payment type code; join key to the trips' `payment_type`.

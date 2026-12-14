@@ -5,6 +5,8 @@ models:
     description: >-
       One row per TLC taxi zone id from `bronze.taxi_zone_lookup`, renamed and cast. Joined
       twice in `int_taxi_trips`, on pickup and on dropoff location.
+    config:
+      access: protected
     columns:
       - name: location_id
         description: TLC taxi zone id; the natural key of this reference.

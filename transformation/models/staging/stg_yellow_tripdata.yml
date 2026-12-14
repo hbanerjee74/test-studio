@@ -5,6 +5,8 @@ models:
     description: >-
       One row per yellow taxi trip record from `bronze.yellow_tripdata`, renamed and
       cast onto the shared trip vocabulary used by both services.
+    config:
+      access: protected
     columns:
       - name: vendor_id
         description: Identifier of the vendor that recorded the trip; join key to `stg_vendor_ref`.

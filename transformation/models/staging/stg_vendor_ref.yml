@@ -5,6 +5,8 @@ models:
     description: >-
       One row per vendor id from `bronze.vendor_ref`, renamed and cast to the trips' vendor
       type. Left-joined onto trips, so a code with no entry keeps the trip and a NULL name.
+    config:
+      access: protected
     columns:
       - name: vendor_id
         description: Vendor identifier; join key to the trips' `vendor_id`.

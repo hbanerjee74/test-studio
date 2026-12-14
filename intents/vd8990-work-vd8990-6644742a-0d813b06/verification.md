@@ -84,3 +84,27 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
   `unique`/`not_null` tests passing.
 - Raised: none.
 - Limits: none for this slice.
+
+### S-05 — `int_taxi_trips`
+
+- Artifact: `transformation/models/intermediate/int_taxi_trips.sql`, `int_taxi_trips.yml`,
+  `transformation/tests/assert_int_taxi_trips_population.sql`.
+- Design: D-03, D-04, D-05, D-07; `union all` of the two staging models with the literal
+  `service_type`, `cast(pickup_at as date)`/`cast(dropoff_at as date)` for the dates, yellow
+  `trip_type` null-filled, `airport_fee` NULL on green and `ehail_fee` NULL on yellow; left joins only
+  (zone lookup twice, payment/rate/vendor once each), no filter, no `coalesce` of a missing
+  description, no surrogate key.
+- Check: `vdbt build --model int_taxi_trips` `CHECKED`, exit 0; `dbt` exited 0;
+  `Done. PASS=52 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=52` (4 unit tests, 35 data tests
+  including `assert_int_taxi_trips_population`, 7 views); `DESTINATION_OK`, `READBACK_OK` (views).
+- Acceptance (`R-01`, `R-02`, `R-03`), one query over `silver.int_taxi_trips`:
+  `total_rows` 34,730 = `yellow_rows` 34,049 + `green_rows` 681; `null_vendor_name` 0,
+  `null_pickup_zone` 0, `null_dropoff_zone` 0; `null_payment_desc` 46, `null_rate_desc` 1,942
+  (1,896 yellow + 46 green); `negative_total_rows` 413 with `min_total_amount` -208.5;
+  `passenger_count_non_null` 33,167; `min_pickup_date` `2024-01-08`, `max_pickup_date` `2024-01-14`.
+- Acceptance: `information_schema.columns` returns 33 columns — every S-02/S-03 name on one shared
+  list plus `pickup_date`/`dropoff_date` (DATE) and the six lookup descriptions, with the
+  lookup-widened codes as BIGINT.
+- Raised: none.
+- Limits: `access: protected` is set (S-08 completes the contract slice); no uniqueness contract, per
+  D-05 — grain is proven by the conservation test rather than a key.

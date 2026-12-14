@@ -244,6 +244,10 @@ kinds: [transformation]
   `count(*) filter (where vendor_name is null)` and both zone-name null counts are 0; null
   descriptions are `payment_type_desc` 46, `rate_code_desc` 1,942 (1,896 yellow + 46 green);
   `min(total_amount) < 0` and 413 negative rows; one column list carries every S-02/S-03 name.
+- **Status:** done — `vdbt build --model int_taxi_trips` `CHECKED`, exit 0 (`PASS=52 WARN=0 ERROR=0`);
+  34,730 rows (34,049 yellow / 681 green), 0 null vendor/zone descriptions, payment desc 46, rate
+  desc 1,942, 413 negative rows (`min(total_amount)` -208.5), 33,167 non-null `passenger_count`, one
+  33-column list (see `verification.md`).
 - **Commit:** SQL, YAML, singular test.
 
 ### S-06 — `fct_taxi_trips_daily_zone`

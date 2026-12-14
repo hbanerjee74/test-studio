@@ -1,0 +1,601 @@
+version: 2
+
+models:
+  - name: int_taxi_trips
+    description: >-
+      One row per trip record from both taxi services, unioned onto the shared trip vocabulary and
+      left-joined to the four conformed lookups. The union keeps every trip — 34,730 rows, 34,049
+      yellow and 681 green — and the left joins add the lookup descriptions without dropping a trip
+      whose code has no entry or inventing a row for one. Negative totals are carried through as
+      recorded.
+    config:
+      access: protected
+    columns:
+      - name: service_type
+        description: Which taxi service recorded the trip, `yellow` or `green`.
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['yellow', 'green']
+      - name: vendor_id
+        description: Identifier of the vendor that recorded the trip; join key to `stg_vendor_ref`.
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: pickup_at
+        description: Date and time the meter was engaged.
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        description: Date and time the meter was disengaged.
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: pickup_date
+        description: Calendar date of `pickup_at`, the date grain of the daily zone mart.
+        data_type: date
+        data_tests:
+          - not_null
+      - name: dropoff_date
+        description: Calendar date of `dropoff_at`.
+        data_type: date
+        data_tests:
+          - not_null
+      - name: passenger_count
+        description: Number of passengers reported by the driver; NULL when the source did not record one.
+        data_type: bigint
+      - name: trip_distance
+        description: Trip distance in miles as recorded by the meter.
+        data_type: double
+      - name: rate_code_id
+        description: Rate code the trip was charged at; join key to `stg_rate_code_ref`.
+        data_type: bigint
+      - name: store_and_fwd_flag
+        description: Flag recording whether the trip record was held in the vehicle before transmission.
+        data_type: varchar
+      - name: pickup_location_id
+        description: TLC taxi zone id where the trip started; join key to `stg_taxi_zone_lookup`.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: dropoff_location_id
+        description: TLC taxi zone id where the trip ended; join key to `stg_taxi_zone_lookup`.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: payment_type
+        description: Payment method code the trip was recorded with; join key to `stg_payment_type_ref`.
+        data_type: bigint
+      - name: fare_amount
+        description: Metered fare in dollars before extras, taxes and tips.
+        data_type: double
+      - name: extra
+        description: Miscellaneous extras and surcharges in dollars.
+        data_type: double
+      - name: mta_tax
+        description: Metropolitan Transportation Authority tax in dollars.
+        data_type: double
+      - name: tip_amount
+        description: Tip in dollars; recorded for credit-card payments.
+        data_type: double
+      - name: tolls_amount
+        description: Total tolls paid in dollars.
+        data_type: double
+      - name: improvement_surcharge
+        description: Improvement surcharge in dollars.
+        data_type: double
+      - name: total_amount
+        description: >-
+          Total amount charged in dollars, including negative values for reversed trips; the revenue
+          measure the gold marts sum.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: congestion_surcharge
+        description: Congestion surcharge in dollars.
+        data_type: double
+      - name: airport_fee
+        description: Airport fee in dollars; NULL on green trips, whose source records no airport fee.
+        data_type: double
+      - name: ehail_fee
+        description: E-hail fee in dollars; NULL on yellow trips, whose source records no e-hail fee.
+        data_type: double
+      - name: trip_type
+        description: >-
+          Green taxi trip type code, where 1 is a street-hail and 2 a dispatch; NULL on yellow trips,
+          whose source records no trip type.
+        data_type: bigint
+      - name: vendor_name
+        description: Vendor name from `stg_vendor_ref`; NULL when the trip's vendor has no lookup entry.
+        data_type: varchar
+      - name: payment_type_desc
+        description: >-
+          Payment method description from `stg_payment_type_ref`; NULL when the trip records no payment
+          code or its code has no lookup entry.
+        data_type: varchar
+      - name: rate_code_desc
+        description: >-
+          Rate code description from `stg_rate_code_ref`; NULL when the trip records no rate code or its
+          code has no lookup entry.
+        data_type: varchar
+      - name: pickup_borough
+        description: Borough of the pickup taxi zone; NULL when the pickup location id has no lookup entry.
+        data_type: varchar
+      - name: pickup_zone
+        description: Name of the pickup taxi zone.
+        data_type: varchar
+      - name: pickup_service_zone
+        description: Service zone of the pickup taxi zone, such as `Yellow Zone` or `Airports`.
+        data_type: varchar
+      - name: dropoff_borough
+        description: Borough of the dropoff taxi zone; NULL when the dropoff location id has no lookup entry.
+        data_type: varchar
+      - name: dropoff_zone
+        description: Name of the dropoff taxi zone.
+        data_type: varchar
+      - name: dropoff_service_zone
+        description: Service zone of the dropoff taxi zone, such as `Yellow Zone` or `Airports`.
+        data_type: varchar
+
+unit_tests:
+  - name: int_taxi_trips_unions_both_services
+    description: One yellow and one green trip produce two rows, each carrying its own service type.
+    model: int_taxi_trips
+    given:
+      - input: ref('stg_yellow_tripdata')
+        rows:
+          - vendor_id: 1
+            pickup_at: '2024-01-08 00:00:26'
+            dropoff_at: '2024-01-08 00:12:00'
+            passenger_count: 1
+            trip_distance: 2.0
+            rate_code_id: 1
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 100
+            dropoff_location_id: 132
+            payment_type: 1
+            fare_amount: 12.0
+            extra: 0.5
+            mta_tax: 0.5
+            tip_amount: 3.0
+            tolls_amount: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 17.0
+            congestion_surcharge: 2.5
+            airport_fee: 0.0
+      - input: ref('stg_green_tripdata')
+        rows:
+          - vendor_id: 2
+            pickup_at: '2024-01-08 01:50:57'
+            dropoff_at: '2024-01-08 02:05:00'
+            passenger_count: 2
+            trip_distance: 3.0
+            rate_code_id: 2
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 132
+            dropoff_location_id: 100
+            payment_type: 2
+            fare_amount: 20.0
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 0.0
+            tolls_amount: 0.0
+            ehail_fee: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 24.0
+            trip_type: 1
+            congestion_surcharge: 2.5
+      - input: ref('stg_vendor_ref')
+        rows:
+          - vendor_id: 1
+            vendor_name: 'Creative Mobile Technologies'
+          - vendor_id: 2
+            vendor_name: 'Curb Mobility'
+      - input: ref('stg_payment_type_ref')
+        rows:
+          - payment_type: 1
+            payment_type_desc: 'Credit card'
+          - payment_type: 2
+            payment_type_desc: 'Cash'
+      - input: ref('stg_rate_code_ref')
+        rows:
+          - rate_code_id: 1
+            rate_code_desc: 'Standard rate'
+          - rate_code_id: 2
+            rate_code_desc: 'JFK'
+      - input: ref('stg_taxi_zone_lookup')
+        rows:
+          - location_id: 100
+            borough: 'Manhattan'
+            zone: 'Garment District'
+            service_zone: 'Yellow Zone'
+          - location_id: 132
+            borough: 'Queens'
+            zone: 'JFK Airport'
+            service_zone: 'Airports'
+    expect:
+      rows:
+        - service_type: 'yellow'
+          vendor_id: 1
+          pickup_at: '2024-01-08 00:00:26'
+          dropoff_at: '2024-01-08 00:12:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: 1
+          trip_distance: 2.0
+          rate_code_id: 1
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 100
+          dropoff_location_id: 132
+          payment_type: 1
+          fare_amount: 12.0
+          extra: 0.5
+          mta_tax: 0.5
+          tip_amount: 3.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 17.0
+          congestion_surcharge: 2.5
+          airport_fee: 0.0
+          ehail_fee: null
+          trip_type: null
+          vendor_name: 'Creative Mobile Technologies'
+          payment_type_desc: 'Credit card'
+          rate_code_desc: 'Standard rate'
+          pickup_borough: 'Manhattan'
+          pickup_zone: 'Garment District'
+          pickup_service_zone: 'Yellow Zone'
+          dropoff_borough: 'Queens'
+          dropoff_zone: 'JFK Airport'
+          dropoff_service_zone: 'Airports'
+        - service_type: 'green'
+          vendor_id: 2
+          pickup_at: '2024-01-08 01:50:57'
+          dropoff_at: '2024-01-08 02:05:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: 2
+          trip_distance: 3.0
+          rate_code_id: 2
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 132
+          dropoff_location_id: 100
+          payment_type: 2
+          fare_amount: 20.0
+          extra: 0.0
+          mta_tax: 0.5
+          tip_amount: 0.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 24.0
+          congestion_surcharge: 2.5
+          airport_fee: null
+          ehail_fee: 0.0
+          trip_type: 1
+          vendor_name: 'Curb Mobility'
+          payment_type_desc: 'Cash'
+          rate_code_desc: 'JFK'
+          pickup_borough: 'Queens'
+          pickup_zone: 'JFK Airport'
+          pickup_service_zone: 'Airports'
+          dropoff_borough: 'Manhattan'
+          dropoff_zone: 'Garment District'
+          dropoff_service_zone: 'Yellow Zone'
+
+  - name: int_taxi_trips_unmatched_code_keeps_row_and_nulls_description
+    description: A rate code with no lookup entry keeps the trip and leaves the description NULL.
+    model: int_taxi_trips
+    given:
+      - input: ref('stg_yellow_tripdata')
+        rows:
+          - vendor_id: 1
+            pickup_at: '2024-01-08 00:00:26'
+            dropoff_at: '2024-01-08 00:12:00'
+            passenger_count: 1
+            trip_distance: 2.0
+            rate_code_id: 99
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 100
+            dropoff_location_id: 132
+            payment_type: 1
+            fare_amount: 12.0
+            extra: 0.5
+            mta_tax: 0.5
+            tip_amount: 3.0
+            tolls_amount: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 17.0
+            congestion_surcharge: 2.5
+            airport_fee: 0.0
+      - input: ref('stg_green_tripdata')
+        rows: []
+      - input: ref('stg_vendor_ref')
+        rows:
+          - vendor_id: 1
+            vendor_name: 'Creative Mobile Technologies'
+      - input: ref('stg_payment_type_ref')
+        rows:
+          - payment_type: 1
+            payment_type_desc: 'Credit card'
+      - input: ref('stg_rate_code_ref')
+        rows:
+          - rate_code_id: 1
+            rate_code_desc: 'Standard rate'
+      - input: ref('stg_taxi_zone_lookup')
+        rows:
+          - location_id: 100
+            borough: 'Manhattan'
+            zone: 'Garment District'
+            service_zone: 'Yellow Zone'
+          - location_id: 132
+            borough: 'Queens'
+            zone: 'JFK Airport'
+            service_zone: 'Airports'
+    expect:
+      rows:
+        - service_type: 'yellow'
+          vendor_id: 1
+          pickup_at: '2024-01-08 00:00:26'
+          dropoff_at: '2024-01-08 00:12:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: 1
+          trip_distance: 2.0
+          rate_code_id: 99
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 100
+          dropoff_location_id: 132
+          payment_type: 1
+          fare_amount: 12.0
+          extra: 0.5
+          mta_tax: 0.5
+          tip_amount: 3.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 17.0
+          congestion_surcharge: 2.5
+          airport_fee: 0.0
+          ehail_fee: null
+          trip_type: null
+          vendor_name: 'Creative Mobile Technologies'
+          payment_type_desc: 'Credit card'
+          rate_code_desc: null
+          pickup_borough: 'Manhattan'
+          pickup_zone: 'Garment District'
+          pickup_service_zone: 'Yellow Zone'
+          dropoff_borough: 'Queens'
+          dropoff_zone: 'JFK Airport'
+          dropoff_service_zone: 'Airports'
+
+  - name: int_taxi_trips_yellow_trip_type_is_null
+    description: Yellow trips carry a NULL trip type while green trips keep their recorded code.
+    model: int_taxi_trips
+    given:
+      - input: ref('stg_yellow_tripdata')
+        rows:
+          - vendor_id: 1
+            pickup_at: '2024-01-08 00:00:26'
+            dropoff_at: '2024-01-08 00:12:00'
+            passenger_count: 1
+            trip_distance: 2.0
+            rate_code_id: 1
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 100
+            dropoff_location_id: 100
+            payment_type: 1
+            fare_amount: 12.0
+            extra: 0.5
+            mta_tax: 0.5
+            tip_amount: 3.0
+            tolls_amount: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 17.0
+            congestion_surcharge: 2.5
+            airport_fee: 0.0
+      - input: ref('stg_green_tripdata')
+        rows:
+          - vendor_id: 2
+            pickup_at: '2024-01-08 01:50:57'
+            dropoff_at: '2024-01-08 02:05:00'
+            passenger_count: 2
+            trip_distance: 3.0
+            rate_code_id: 2
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 132
+            dropoff_location_id: 100
+            payment_type: 2
+            fare_amount: 20.0
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 0.0
+            tolls_amount: 0.0
+            ehail_fee: 0.0
+            improvement_surcharge: 1.0
+            total_amount: 24.0
+            trip_type: 2
+            congestion_surcharge: 2.5
+      - input: ref('stg_vendor_ref')
+        rows:
+          - vendor_id: 1
+            vendor_name: 'Creative Mobile Technologies'
+          - vendor_id: 2
+            vendor_name: 'Curb Mobility'
+      - input: ref('stg_payment_type_ref')
+        rows:
+          - payment_type: 1
+            payment_type_desc: 'Credit card'
+          - payment_type: 2
+            payment_type_desc: 'Cash'
+      - input: ref('stg_rate_code_ref')
+        rows:
+          - rate_code_id: 1
+            rate_code_desc: 'Standard rate'
+          - rate_code_id: 2
+            rate_code_desc: 'JFK'
+      - input: ref('stg_taxi_zone_lookup')
+        rows:
+          - location_id: 100
+            borough: 'Manhattan'
+            zone: 'Garment District'
+            service_zone: 'Yellow Zone'
+          - location_id: 132
+            borough: 'Queens'
+            zone: 'JFK Airport'
+            service_zone: 'Airports'
+    expect:
+      rows:
+        - service_type: 'yellow'
+          vendor_id: 1
+          pickup_at: '2024-01-08 00:00:26'
+          dropoff_at: '2024-01-08 00:12:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: 1
+          trip_distance: 2.0
+          rate_code_id: 1
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 100
+          dropoff_location_id: 100
+          payment_type: 1
+          fare_amount: 12.0
+          extra: 0.5
+          mta_tax: 0.5
+          tip_amount: 3.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 17.0
+          congestion_surcharge: 2.5
+          airport_fee: 0.0
+          ehail_fee: null
+          trip_type: null
+          vendor_name: 'Creative Mobile Technologies'
+          payment_type_desc: 'Credit card'
+          rate_code_desc: 'Standard rate'
+          pickup_borough: 'Manhattan'
+          pickup_zone: 'Garment District'
+          pickup_service_zone: 'Yellow Zone'
+          dropoff_borough: 'Manhattan'
+          dropoff_zone: 'Garment District'
+          dropoff_service_zone: 'Yellow Zone'
+        - service_type: 'green'
+          vendor_id: 2
+          pickup_at: '2024-01-08 01:50:57'
+          dropoff_at: '2024-01-08 02:05:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: 2
+          trip_distance: 3.0
+          rate_code_id: 2
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 132
+          dropoff_location_id: 100
+          payment_type: 2
+          fare_amount: 20.0
+          extra: 0.0
+          mta_tax: 0.5
+          tip_amount: 0.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 24.0
+          congestion_surcharge: 2.5
+          airport_fee: null
+          ehail_fee: 0.0
+          trip_type: 2
+          vendor_name: 'Curb Mobility'
+          payment_type_desc: 'Cash'
+          rate_code_desc: 'JFK'
+          pickup_borough: 'Queens'
+          pickup_zone: 'JFK Airport'
+          pickup_service_zone: 'Airports'
+          dropoff_borough: 'Manhattan'
+          dropoff_zone: 'Garment District'
+          dropoff_service_zone: 'Yellow Zone'
+
+  - name: int_taxi_trips_null_payment_and_rate_kept
+    description: A green trip with no payment or rate code survives the joins with NULL descriptions.
+    model: int_taxi_trips
+    given:
+      - input: ref('stg_yellow_tripdata')
+        rows: []
+      - input: ref('stg_green_tripdata')
+        rows:
+          - vendor_id: 2
+            pickup_at: '2024-01-08 03:00:00'
+            dropoff_at: '2024-01-08 03:12:00'
+            passenger_count: null
+            trip_distance: 1.1
+            rate_code_id: null
+            store_and_fwd_flag: 'N'
+            pickup_location_id: 100
+            dropoff_location_id: 132
+            payment_type: null
+            fare_amount: 7.5
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 0.0
+            tolls_amount: 0.0
+            ehail_fee: null
+            improvement_surcharge: 1.0
+            total_amount: 11.5
+            trip_type: null
+            congestion_surcharge: 2.5
+      - input: ref('stg_vendor_ref')
+        rows:
+          - vendor_id: 2
+            vendor_name: 'Curb Mobility'
+      - input: ref('stg_payment_type_ref')
+        rows:
+          - payment_type: 1
+            payment_type_desc: 'Credit card'
+      - input: ref('stg_rate_code_ref')
+        rows:
+          - rate_code_id: 1
+            rate_code_desc: 'Standard rate'
+      - input: ref('stg_taxi_zone_lookup')
+        rows:
+          - location_id: 100
+            borough: 'Manhattan'
+            zone: 'Garment District'
+            service_zone: 'Yellow Zone'
+          - location_id: 132
+            borough: 'Queens'
+            zone: 'JFK Airport'
+            service_zone: 'Airports'
+    expect:
+      rows:
+        - service_type: 'green'
+          vendor_id: 2
+          pickup_at: '2024-01-08 03:00:00'
+          dropoff_at: '2024-01-08 03:12:00'
+          pickup_date: '2024-01-08'
+          dropoff_date: '2024-01-08'
+          passenger_count: null
+          trip_distance: 1.1
+          rate_code_id: null
+          store_and_fwd_flag: 'N'
+          pickup_location_id: 100
+          dropoff_location_id: 132
+          payment_type: null
+          fare_amount: 7.5
+          extra: 0.0
+          mta_tax: 0.5
+          tip_amount: 0.0
+          tolls_amount: 0.0
+          improvement_surcharge: 1.0
+          total_amount: 11.5
+          congestion_surcharge: 2.5
+          airport_fee: null
+          ehail_fee: null
+          trip_type: null
+          vendor_name: 'Curb Mobility'
+          payment_type_desc: null
+          rate_code_desc: null
+          pickup_borough: 'Manhattan'
+          pickup_zone: 'Garment District'
+          pickup_service_zone: 'Yellow Zone'
+          dropoff_borough: 'Queens'
+          dropoff_zone: 'JFK Airport'
+          dropoff_service_zone: 'Airports'

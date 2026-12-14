@@ -1,6 +1,7 @@
 ---
 intent: 0d813b06-7492-4929-843f-87a2503f948f
 kinds: [transformation]
+stop-design: pending
 ---
 
 # Requirement: Conformed silver trip model and gold revenue marts over the bronze taxi tables

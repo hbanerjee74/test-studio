@@ -1,0 +1,26 @@
+name: "taxi_trips"
+version: "1.0.0"
+config-version: 2
+
+# The runtime supplies the profile (DBT_PROFILE_NAME) and the sandbox target; the
+# project names neither and commits no profiles.yml.
+profile: "{{ env_var('DBT_PROFILE_NAME', 'default') }}"
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  taxi_trips:
+    # silver: staging (1:1 over bronze) and the conformed trip grain.
+    silver:
+      +schema: silver
+      +materialized: view
+    # gold: the boundary marts.
+    gold:
+      +schema: gold
+      +materialized: table

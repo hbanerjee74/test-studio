@@ -1,0 +1,348 @@
+version: 2
+
+models:
+  - name: stg_yellow_tripdata
+    description: >
+      One row per yellow trip as bronze records it: the source's capitalised
+      columns renamed to the shared silver names, each cast to its declared
+      type, and `service_type = 'yellow'` added. Nothing is joined, filtered or
+      aggregated. `ehail_fee` and `trip_type` are NULL because yellow does not
+      report them.
+    columns:
+      - name: service_type
+        description: "Literal `yellow`, naming the service that produced the row."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: vendor_id
+        description: "Provider that generated the record, from bronze `VendorID`."
+        data_type: integer
+      - name: pickup_at
+        description: "Date and time the meter was engaged, from bronze `tpep_pickup_datetime`."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        description: "Date and time the meter was disengaged, from bronze `tpep_dropoff_datetime`."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: trip_date
+        description: "Calendar date of `pickup_at`."
+        data_type: date
+      - name: pickup_location_id
+        description: "TLC taxi zone where the trip began, from bronze `PULocationID`."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: dropoff_location_id
+        description: "TLC taxi zone where the trip ended, from bronze `DOLocationID`."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: rate_code_id
+        description: "Final rate code in effect at the end of the trip, from bronze `RatecodeID`; NULL where the source records none."
+        data_type: bigint
+      - name: payment_type_id
+        description: "Payment method code, from bronze `payment_type`; NULL where the source records none."
+        data_type: bigint
+      - name: passenger_count
+        description: "Driver-reported passenger count; NULL where the driver recorded none."
+        data_type: bigint
+      - name: trip_distance
+        description: "Trip distance in miles as reported by the taximeter."
+        data_type: double
+      - name: trip_duration_minutes
+        description: "Dropoff-minus-pickup in seconds divided by 60, as a double; carries the source's zeros and negatives."
+        data_type: double
+      - name: fare_amount
+        description: "Time-and-distance fare calculated by the meter."
+        data_type: double
+      - name: extra
+        description: "Miscellaneous extras and surcharges."
+        data_type: double
+      - name: mta_tax
+        description: "Metropolitan Transportation Authority tax triggered by the meter."
+        data_type: double
+      - name: tip_amount
+        description: "Tip amount; recorded for card payments only."
+        data_type: double
+      - name: tolls_amount
+        description: "Total tolls paid on the trip."
+        data_type: double
+      - name: improvement_surcharge
+        description: "Improvement surcharge assessed on the trip."
+        data_type: double
+      - name: congestion_surcharge
+        description: "Congestion surcharge assessed on the trip."
+        data_type: double
+      - name: airport_fee
+        description: "Airport pickup or dropoff fee, from bronze `Airport_fee`; yellow-only, so green rows carry NULL."
+        data_type: double
+      - name: ehail_fee
+        description: "Electronic hail fee; green-only, so every yellow row carries NULL."
+        data_type: double
+      - name: total_amount
+        description: "Total amount charged to the passenger, including taxes, fees and tips."
+        data_type: double
+      - name: store_and_fwd_flag
+        description: "Y when the record was held in the vehicle before upload, N otherwise."
+        data_type: varchar
+      - name: trip_type
+        description: "Green trip type code; green-only, so every yellow row carries NULL."
+        data_type: bigint
+
+  - name: stg_green_tripdata
+    description: >
+      One row per green trip as bronze records it, on the same column names and
+      types as `stg_yellow_tripdata`, with `service_type = 'green'`. Nothing is
+      joined, filtered or aggregated. `airport_fee` is NULL because green does
+      not report it.
+    columns:
+      - name: service_type
+        description: "Literal `green`, naming the service that produced the row."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: vendor_id
+        description: "Provider that generated the record, from bronze `VendorID`."
+        data_type: integer
+      - name: pickup_at
+        description: "Date and time the meter was engaged, from bronze `lpep_pickup_datetime`."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        description: "Date and time the meter was disengaged, from bronze `lpep_dropoff_datetime`."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: trip_date
+        description: "Calendar date of `pickup_at`."
+        data_type: date
+      - name: pickup_location_id
+        description: "TLC taxi zone where the trip began, from bronze `PULocationID`."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: dropoff_location_id
+        description: "TLC taxi zone where the trip ended, from bronze `DOLocationID`."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: rate_code_id
+        description: "Final rate code in effect at the end of the trip, from bronze `RatecodeID`; NULL where the source records none."
+        data_type: bigint
+      - name: payment_type_id
+        description: "Payment method code, from bronze `payment_type`; NULL where the source records none."
+        data_type: bigint
+      - name: passenger_count
+        description: "Driver-reported passenger count; NULL where the driver recorded none."
+        data_type: bigint
+      - name: trip_distance
+        description: "Trip distance in miles as reported by the taximeter."
+        data_type: double
+      - name: trip_duration_minutes
+        description: "Dropoff-minus-pickup in seconds divided by 60, as a double; carries the source's zeros and negatives."
+        data_type: double
+      - name: fare_amount
+        description: "Time-and-distance fare calculated by the meter."
+        data_type: double
+      - name: extra
+        description: "Miscellaneous extras and surcharges."
+        data_type: double
+      - name: mta_tax
+        description: "Metropolitan Transportation Authority tax triggered by the meter."
+        data_type: double
+      - name: tip_amount
+        description: "Tip amount; recorded for card payments only."
+        data_type: double
+      - name: tolls_amount
+        description: "Total tolls paid on the trip."
+        data_type: double
+      - name: improvement_surcharge
+        description: "Improvement surcharge assessed on the trip."
+        data_type: double
+      - name: congestion_surcharge
+        description: "Congestion surcharge assessed on the trip."
+        data_type: double
+      - name: airport_fee
+        description: "Airport pickup or dropoff fee; yellow-only, so every green row carries NULL."
+        data_type: double
+      - name: ehail_fee
+        description: "Electronic hail fee, from bronze `ehail_fee`; green-only."
+        data_type: double
+      - name: total_amount
+        description: "Total amount charged to the passenger, including taxes, fees and tips."
+        data_type: double
+      - name: store_and_fwd_flag
+        description: "Y when the record was held in the vehicle before upload, N otherwise."
+        data_type: varchar
+      - name: trip_type
+        description: "Green trip type code (1 = street hail, 2 = dispatch), from bronze `trip_type`."
+        data_type: bigint
+
+  - name: trips
+    description: >
+      The conformed trip grain: one row per trip from either service, on the
+      shared column names of `silver-trips` D-03 and D-04. `trip_id` is a
+      deterministic content hash over the natural key, so the relation is
+      identical on every rebuild. No row is filtered; negative totals, zero or
+      negative durations and NULL passenger counts stay.
+    columns:
+      - name: trip_id
+        description: "Deterministic `md5` over service, vendor, both timestamps, both location ids and total amount; unique per trip and stable across rebuilds."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - unique
+      - name: service_type
+        description: "`yellow` or `green`, naming the service that produced the trip."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: vendor_id
+        description: "Provider that generated the record."
+        data_type: integer
+      - name: pickup_at
+        description: "Date and time the meter was engaged."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        description: "Date and time the meter was disengaged."
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: trip_date
+        description: "Calendar date of `pickup_at`."
+        data_type: date
+      - name: pickup_location_id
+        description: "TLC taxi zone where the trip began."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: dropoff_location_id
+        description: "TLC taxi zone where the trip ended."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: rate_code_id
+        description: "Final rate code in effect at the end of the trip; NULL where the source records none."
+        data_type: bigint
+      - name: payment_type_id
+        description: "Payment method code; NULL where the source records none."
+        data_type: bigint
+      - name: passenger_count
+        description: "Driver-reported passenger count; NULL where the driver recorded none."
+        data_type: bigint
+      - name: trip_distance
+        description: "Trip distance in miles as reported by the taximeter."
+        data_type: double
+      - name: trip_duration_minutes
+        description: "Dropoff-minus-pickup in seconds divided by 60, as a double; carries the source's zeros and negatives."
+        data_type: double
+      - name: fare_amount
+        description: "Time-and-distance fare calculated by the meter."
+        data_type: double
+      - name: extra
+        description: "Miscellaneous extras and surcharges."
+        data_type: double
+      - name: mta_tax
+        description: "Metropolitan Transportation Authority tax triggered by the meter."
+        data_type: double
+      - name: tip_amount
+        description: "Tip amount; recorded for card payments only."
+        data_type: double
+      - name: tolls_amount
+        description: "Total tolls paid on the trip."
+        data_type: double
+      - name: improvement_surcharge
+        description: "Improvement surcharge assessed on the trip."
+        data_type: double
+      - name: congestion_surcharge
+        description: "Congestion surcharge assessed on the trip."
+        data_type: double
+      - name: airport_fee
+        description: "Airport pickup or dropoff fee; yellow-only, so green trips carry NULL."
+        data_type: double
+      - name: ehail_fee
+        description: "Electronic hail fee; green-only, so yellow trips carry NULL."
+        data_type: double
+      - name: total_amount
+        description: "Total amount charged to the passenger, including taxes, fees and tips; negative values are refunds and adjustments."
+        data_type: double
+      - name: store_and_fwd_flag
+        description: "Y when the record was held in the vehicle before upload, N otherwise."
+        data_type: varchar
+      - name: trip_type
+        description: "Green trip type code (1 = street hail, 2 = dispatch); yellow trips carry NULL."
+        data_type: bigint
+
+unit_tests:
+  - name: trips_unions_one_row_per_service
+    description: "One yellow row and one green row become two trips, one per service, on the conformed column set."
+    model: trips
+    given:
+      - input: ref('stg_yellow_tripdata')
+        rows:
+          - service_type: yellow
+            vendor_id: 1
+            pickup_at: "2024-01-08 10:00:00"
+            dropoff_at: "2024-01-08 10:30:00"
+            trip_date: "2024-01-08"
+            pickup_location_id: 1
+            dropoff_location_id: 2
+            rate_code_id: 1
+            payment_type_id: 1
+            passenger_count: 1
+            trip_distance: 2.5
+            trip_duration_minutes: 30.0
+            fare_amount: 10.0
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 2.0
+            tolls_amount: 0.0
+            improvement_surcharge: 0.3
+            congestion_surcharge: 0.0
+            airport_fee: 0.0
+            ehail_fee: null
+            total_amount: 12.8
+            store_and_fwd_flag: N
+            trip_type: null
+      - input: ref('stg_green_tripdata')
+        rows:
+          - service_type: green
+            vendor_id: 2
+            pickup_at: "2024-01-09 11:00:00"
+            dropoff_at: "2024-01-09 11:15:00"
+            trip_date: "2024-01-09"
+            pickup_location_id: 3
+            dropoff_location_id: 4
+            rate_code_id: 1
+            payment_type_id: 2
+            passenger_count: 2
+            trip_distance: 1.5
+            trip_duration_minutes: 15.0
+            fare_amount: 7.0
+            extra: 0.0
+            mta_tax: 0.5
+            tip_amount: 1.0
+            tolls_amount: 0.0
+            improvement_surcharge: 0.3
+            congestion_surcharge: 0.0
+            airport_fee: null
+            ehail_fee: 0.0
+            total_amount: 8.8
+            store_and_fwd_flag: N
+            trip_type: 1
+    expect:
+      rows:
+        - service_type: yellow
+          pickup_at: "2024-01-08 10:00:00"
+          pickup_location_id: 1
+          total_amount: 12.8
+        - service_type: green
+          pickup_at: "2024-01-09 11:00:00"
+          pickup_location_id: 3
+          total_amount: 8.8

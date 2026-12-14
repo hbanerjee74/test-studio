@@ -1,0 +1,160 @@
+# The six bronze relations this project reads. No `database`/`catalog` key: on
+# DuckDB the source and its models live in the same file, so a catalog name is
+# what breaks when the file is copied for a sandbox.
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      The landing schema of this Domain's DuckDB database: the taxi trip extracts
+      and their reference tables, loaded by the ingestion pipeline and read here
+      without modification.
+    schema: bronze
+    tables:
+      - name: yellow_tripdata
+        description: >
+          Yellow medallion taxi trips for the extract window, one row per trip as
+          the source published it, with the loader's audit columns appended.
+        columns:
+          - name: VendorID
+            description: "Provider that generated the record (1 = Creative Mobile Technologies, 2 = VeriFone Inc.)."
+          - name: tpep_pickup_datetime
+            description: "Date and time the meter was engaged."
+          - name: tpep_dropoff_datetime
+            description: "Date and time the meter was disengaged."
+          - name: passenger_count
+            description: "Driver-reported passenger count; NULL where the driver recorded none."
+          - name: trip_distance
+            description: "Trip distance in miles as reported by the taximeter."
+          - name: RatecodeID
+            description: "Final rate code in effect at the end of the trip; NULL where the source records none."
+          - name: store_and_fwd_flag
+            description: "Y when the record was held in the vehicle before upload, N otherwise."
+          - name: PULocationID
+            description: "TLC taxi zone where the trip began."
+          - name: DOLocationID
+            description: "TLC taxi zone where the trip ended."
+          - name: payment_type
+            description: "Payment method code; NULL where the source records none."
+          - name: fare_amount
+            description: "Time-and-distance fare calculated by the meter."
+          - name: extra
+            description: "Miscellaneous extras and surcharges."
+          - name: mta_tax
+            description: "Metropolitan Transportation Authority tax triggered by the meter."
+          - name: tip_amount
+            description: "Tip amount; recorded for card payments only."
+          - name: tolls_amount
+            description: "Total tolls paid on the trip."
+          - name: improvement_surcharge
+            description: "Improvement surcharge assessed on the trip."
+          - name: total_amount
+            description: "Total amount charged to the passenger, including taxes, fees and tips."
+          - name: congestion_surcharge
+            description: "Congestion surcharge assessed on the trip."
+          - name: Airport_fee
+            description: "Airport pickup or dropoff fee, where the trip touched an airport."
+          - name: filename
+            description: "Source file name the rows were extracted from."
+          - name: _load_id
+            description: "Loader run identifier of the batch that landed the row."
+          - name: _source_file
+            description: "Path of the source file the loader read."
+          - name: _loaded_at
+            description: "Timestamp the loader landed the row."
+
+      - name: green_tripdata
+        description: >
+          Green (hail) taxi trips for the extract window, one row per trip as the
+          source published it, with the loader's audit columns appended.
+        columns:
+          - name: VendorID
+            description: "Provider that generated the record."
+          - name: lpep_pickup_datetime
+            description: "Date and time the meter was engaged."
+          - name: lpep_dropoff_datetime
+            description: "Date and time the meter was disengaged."
+          - name: store_and_fwd_flag
+            description: "Y when the record was held in the vehicle before upload, N otherwise."
+          - name: RatecodeID
+            description: "Final rate code in effect at the end of the trip; NULL where the source records none."
+          - name: PULocationID
+            description: "TLC taxi zone where the trip began."
+          - name: DOLocationID
+            description: "TLC taxi zone where the trip ended."
+          - name: passenger_count
+            description: "Driver-reported passenger count; NULL where the driver recorded none."
+          - name: trip_distance
+            description: "Trip distance in miles as reported by the taximeter."
+          - name: fare_amount
+            description: "Time-and-distance fare calculated by the meter."
+          - name: extra
+            description: "Miscellaneous extras and surcharges."
+          - name: mta_tax
+            description: "Metropolitan Transportation Authority tax triggered by the meter."
+          - name: tip_amount
+            description: "Tip amount; recorded for card payments only."
+          - name: tolls_amount
+            description: "Total tolls paid on the trip."
+          - name: ehail_fee
+            description: "Electronic hail fee, recorded for green trips only."
+          - name: improvement_surcharge
+            description: "Improvement surcharge assessed on the trip."
+          - name: total_amount
+            description: "Total amount charged to the passenger, including taxes, fees and tips."
+          - name: payment_type
+            description: "Payment method code; NULL where the source records none."
+          - name: trip_type
+            description: "Green trip type code (1 = street hail, 2 = dispatch); recorded for green trips only."
+          - name: congestion_surcharge
+            description: "Congestion surcharge assessed on the trip."
+          - name: filename
+            description: "Source file name the rows were extracted from."
+          - name: _load_id
+            description: "Loader run identifier of the batch that landed the row."
+          - name: _source_file
+            description: "Path of the source file the loader read."
+          - name: _loaded_at
+            description: "Timestamp the loader landed the row."
+
+      - name: payment_type_ref
+        description: "Reference table mapping a payment method code to its description."
+        columns:
+          - name: payment_type
+            description: "Payment method code as recorded on a trip."
+          - name: payment_type_desc
+            description: "Human-readable payment method description."
+
+      - name: rate_code_ref
+        description: "Reference table mapping a rate code to its description."
+        columns:
+          - name: rate_code_id
+            description: "Rate code as recorded on a trip."
+          - name: rate_code_desc
+            description: "Human-readable rate code description."
+
+      - name: vendor_ref
+        description: "Reference table mapping a vendor id to its provider name."
+        columns:
+          - name: vendor_id
+            description: "Provider identifier as recorded on a trip."
+          - name: vendor_name
+            description: "Human-readable provider name."
+
+      - name: taxi_zone_lookup
+        description: "Reference table mapping a TLC location id to its borough, zone and service zone."
+        columns:
+          - name: LocationID
+            description: "TLC taxi zone identifier used by the pickup and dropoff location columns."
+          - name: Borough
+            description: "New York City borough the zone belongs to."
+          - name: Zone
+            description: "Taxi zone name."
+          - name: service_zone
+            description: "Service zone grouping the zone belongs to."
+          - name: _load_id
+            description: "Loader run identifier of the batch that landed the row."
+          - name: _source_file
+            description: "Path of the source file the loader read."
+          - name: _loaded_at
+            description: "Timestamp the loader landed the row."

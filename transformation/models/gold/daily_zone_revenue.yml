@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: daily_zone_revenue
+    description: >
+      Daily revenue by pickup zone and service, one row per `pickup_date` ×
+      `service_type` × `pickup_location_id` (`gold-daily-zone-revenue` D-01).
+      Revenue is attributed to the trip's pickup zone only, so no dollar is
+      counted twice. Every silver trip is in the population: negative totals net
+      out, and a trip whose pickup zone has no lookup row keeps its id and reads
+      as `Unknown` in the descriptive columns.
+    columns:
+      - name: pickup_date
+        description: "Calendar date of pickup, from silver `trip_date`; every day in the extract is a whole calendar day."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: service_type
+        description: "`yellow` or `green`; the service split is part of the grain so both stay separable."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        description: "TLC taxi zone where the trips began; keeps the source id even when the zone lookup has no row."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_taxi_zone_lookup')
+              field: location_id
+      - name: pickup_borough
+        description: "Borough of the pickup zone, coalesced to `Unknown` when the zone lookup has no row for the id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: pickup_zone
+        description: "Name of the pickup zone, coalesced to `Unknown` when the zone lookup has no row for the id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: pickup_service_zone
+        description: "Service zone of the pickup zone, coalesced to `Unknown` when the zone lookup has no row for the id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: trip_count
+        description: "Number of silver trips in the group, including refunds and rows with a NULL measure; every silver trip counts once."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Sum of `total_amount` as recorded, negative values included, so the figure is net of refunds and adjustments."
+        data_type: double
+        data_tests:
+          - not_null
+      - name: fare_amount
+        description: "Sum of the meter fare component; not a subtotal of `revenue_amount`."
+        data_type: double
+        data_tests:
+          - not_null
+      - name: tip_amount
+        description: "Sum of the tip component; zero tips count as zero."
+        data_type: double
+        data_tests:
+          - not_null
+      - name: tolls_amount
+        description: "Sum of the tolls component."
+        data_type: double
+        data_tests:
+          - not_null
+      - name: total_passengers
+        description: "Sum of `passenger_count`; NULL when no trip in the group carries a passenger count, so a missing count is not read as zero."
+        data_type: bigint
+      - name: trips_with_passenger_count
+        description: "Number of trips in the group that carry a non-null `passenger_count`."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: tipped_trip_count
+        description: "Number of trips in the group with `tip_amount > 0`; a recorded zero is not a tip."
+        data_type: bigint
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: daily_zone_revenue_keeps_unknown_zone_and_counts_only_positive_tips
+    description: "A pickup id with no lookup row is kept and coalesced to Unknown; a zero tip is not counted as tipped while a positive tip is."
+    model: daily_zone_revenue
+    given:
+      - input: ref('trips')
+        rows:
+          - trip_date: "2024-01-08"
+            service_type: yellow
+            pickup_location_id: 999
+            total_amount: 10.0
+            fare_amount: 8.0
+            tip_amount: 0.0
+            tolls_amount: 0.5
+            passenger_count: null
+          - trip_date: "2024-01-08"
+            service_type: yellow
+            pickup_location_id: 1
+            total_amount: 20.0
+            fare_amount: 16.0
+            tip_amount: 2.5
+            tolls_amount: 0.0
+            passenger_count: 2
+      - input: ref('stg_taxi_zone_lookup')
+        rows:
+          - location_id: 1
+            borough: Manhattan
+            zone: Midtown
+            service_zone: Yellow Zone
+    expect:
+      rows:
+        - pickup_date: "2024-01-08"
+          service_type: yellow
+          pickup_location_id: 999
+          pickup_borough: Unknown
+          pickup_zone: Unknown
+          pickup_service_zone: Unknown
+          trip_count: 1
+          revenue_amount: 10.0
+          total_passengers: null
+          trips_with_passenger_count: 0
+          tipped_trip_count: 0
+        - pickup_date: "2024-01-08"
+          service_type: yellow
+          pickup_location_id: 1
+          pickup_borough: Manhattan
+          pickup_zone: Midtown
+          pickup_service_zone: Yellow Zone
+          trip_count: 1
+          revenue_amount: 20.0
+          total_passengers: 2
+          trips_with_passenger_count: 1
+          tipped_trip_count: 1

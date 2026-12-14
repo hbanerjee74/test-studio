@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: stg_taxi_zone_lookup
+    description: >
+      1:1 staging of bronze `taxi_zone_lookup`: the TLC location id renamed to
+      `location_id` and each column cast to its declared type. No dedupe and no
+      synthetic unknown member; a duplicate key fails the `unique` test rather
+      than collapsing silently.
+    columns:
+      - name: location_id
+        description: "TLC taxi zone identifier used by the trip location columns; primary key of the lookup."
+        data_type: bigint
+        data_tests:
+          - not_null
+          - unique
+      - name: borough
+        description: "New York City borough the zone belongs to."
+        data_type: varchar
+      - name: zone
+        description: "Taxi zone name."
+        data_type: varchar
+      - name: service_zone
+        description: "Service zone grouping the zone belongs to."
+        data_type: varchar
+
+  - name: stg_payment_type_ref
+    description: >
+      1:1 staging of bronze `payment_type_ref`, the payment method code and its
+      description, renamed so every lookup reads the same way.
+    columns:
+      - name: payment_type_id
+        description: "Payment method code as recorded on a trip; primary key of the lookup."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: payment_type_name
+        description: "Human-readable payment method description, from bronze `payment_type_desc`."
+        data_type: varchar
+
+  - name: stg_rate_code_ref
+    description: >
+      1:1 staging of bronze `rate_code_ref`, the rate code and its description,
+      renamed so every lookup reads the same way.
+    columns:
+      - name: rate_code_id
+        description: "Rate code as recorded on a trip; primary key of the lookup."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: rate_code_name
+        description: "Human-readable rate code description, from bronze `rate_code_desc`."
+        data_type: varchar
+
+  - name: stg_vendor_ref
+    description: >
+      1:1 staging of bronze `vendor_ref`, the vendor id and its provider name.
+    columns:
+      - name: vendor_id
+        description: "Provider identifier as recorded on a trip; primary key of the lookup."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_name
+        description: "Human-readable provider name."
+        data_type: varchar

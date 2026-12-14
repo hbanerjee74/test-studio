@@ -63,6 +63,7 @@ request names a base). `git fetch origin main` → merge-base
 | Scope — nothing outside the slices' files changed | `git diff --name-only d9ff16a..HEAD` | 0 | pass — 34 files: 25 under `transformation/` plus this intent's `requirement.md`, six design records, `plan/slices.md` and `verification.md`; `sample_data.csv`, root `README.md` and `bronze` untouched | `d4b1e72` |
 | Domain's own check-only test and lint commands | `AGENTS.md` absent; no repo map with `commands` | n/a | unverified — the repository has no `AGENTS.md` and no repo-map `commands`, so there is no Domain check to run; nothing else was substituted | `d4b1e72` |
 | Origin sync / integration target | `git fetch origin main`; `git ls-remote --symref origin HEAD`; `git rev-list --left-right --count origin/main...HEAD` | 0 | pass — target `refs/heads/main`, merge-base `d9ff16a`, `0` behind (`7` ahead at `d4b1e72`, plus the verdict commits), no rebase needed | `d4b1e72` |
+| Publication | `gh pr create --head intent/vd8990-work-vd8990-29c0d92e-8a593909 --title "Add silver trip models and gold taxi revenue marts"`; `gh pr view 1 --json number,url,state,headRefName,baseRefName` | 0 | pass — pull request https://github.com/hbanerjee74/test-studio/pull/1 is `OPEN` with head `intent/vd8990-work-vd8990-29c0d92e-8a593909` and base `main` | `4508d36` |
 
 ## Discovery
 

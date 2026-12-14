@@ -109,6 +109,8 @@ kinds: [transformation]
 - **Acceptance:** parse resolves six `bronze` sources and zero models; every later slice can address
   `source('bronze', …)`.
 - **Commit:** config, macro, sources and `.gitignore` in one commit.
+- **Status:** done — `vdbt parse` exit 0 at `d22ddeb` (6 sources, 0 models); evidence filed in
+  `verification.md`.
 
 ### S-02 — `stg_yellow_tripdata` (tracer bullet)
 

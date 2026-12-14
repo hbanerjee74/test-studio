@@ -86,6 +86,13 @@ request names a base). `git fetch origin main` → merge-base
   verdict commit, `vdrun current --at d4b1e72 --target origin/main` → `current: true`,
   `head c523dd0`, `moved: []`.
 
+## Domain sweep
+
+`domain sweep: nothing new` — the repository holds no `CONTEXT.md`, glossary or ADR directory, and
+every design record for this intent records `terms: none new`. No decision here clears the Domain's
+ADR bar: D-05 (referential integrity as a monitored warn signal) is an intent-local design choice
+recorded in `design/gold-daily-zone-revenue.md`, with no Domain-wide alternative weighed.
+
 ## Execution evidence
 
 - Reconciliation (sandbox, at `d4b1e72`): `silver_rows 34730`, `silver_rev 919500.619999986`,

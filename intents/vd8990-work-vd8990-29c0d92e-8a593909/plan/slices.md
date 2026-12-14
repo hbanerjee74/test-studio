@@ -112,6 +112,54 @@ Orchestration coverage: `vdrun orch report coverage` refused `ORCHESTRATION_UNSU
 - Blocked by: slices 1…9
 - Check: `git status --porcelain` empty, `git log origin/intent/vd8990-work-vd8990-29c0d92e-8a593909..HEAD` empty
 
+## Evidence
+
+All checks below ran at commit `75f8c2e` (`Build the silver and gold taxi dbt models`), where
+`vdrun current --at 75f8c2e --record plan/slices.md --record requirement.md` exited 0 with
+`current: true`. The build is the whole-project sandbox run, so one invocation proves slices 2–9
+together; each slice's own relation and tests are named in it.
+
+- **Slice 1 — project config, schema macro, sources, docs.** `vdbt parse` → `RAN dbt parse → dev:
+  dbt exited 0`. `vdbt ls --resource-type source` → exit 0, six sources: `green_tripdata`,
+  `payment_type_ref`, `rate_code_ref`, `taxi_zone_lookup`, `vendor_ref`, `yellow_tripdata`.
+  `generate_schema_name.sql` matches the DuckDB family template verbatim; `models/silver` →
+  `silver`, `models/gold` → `gold` (built relations named accordingly).
+- **Slice 2 — yellow staging.** `OK created sql view model silver.stg_yellow_tripdata`; its
+  `not_null` tests pass.
+- **Slice 3 — green staging.** `OK created sql view model silver.stg_green_tripdata`; its
+  `not_null` tests pass.
+- **Slice 4 — lookups.** `OK created sql view model silver.stg_taxi_zone_lookup`,
+  `stg_payment_type_ref`, `stg_rate_code_ref`, `stg_vendor_ref`; `unique` + `not_null` pass on
+  all four keys. Key/row counts: zone 265/265, payment 7/7, rate 6/6, vendor 4/4.
+- **Slice 5 — trip grain.** `OK created sql table model silver.trips` with the contract
+  enforced; `unique`/`not_null` on `trip_id` pass; the union unit test passes.
+  `silver.trips` = 34 730 rows, 34 730 distinct `trip_id`, 0 null `trip_id`.
+- **Slice 6 — daily gold.** `OK created sql table model gold.daily_zone_revenue` with the
+  contract enforced; 1 058 rows. `assert_daily_zone_revenue_grain_unique` passes.
+- **Slice 7 — monthly gold.** `OK created sql table model gold.monthly_service_summary` with the
+  contract enforced; 2 rows (`2024-01-01` × green and × yellow). Grain test passes.
+- **Slice 8 — singular tests.** All six singular tests pass in the build: trip count against
+  bronze, both grain checks, both conservation checks, and the edge-period mark. The two grain
+  checks are the ones `transformation-tests.md` D-01 requires for a composite grain.
+- **Slice 9 — contracts.** Contract enforcement is proven by the build succeeding with
+  `contract={'enforced': true}` on `trips`, `daily_zone_revenue` and
+  `monthly_service_summary`. `DESTINATION_OK: 9 built relation(s) landed in the sandbox
+  ephm_vd-8990-critique-loop-vd8990-29c0d92e_vd8990-work-vd8990-29c0d92e-8a593909`;
+  `READBACK_OK: not applicable — duckdb_local reads views`. Manifest diff: `not applicable` as
+  recorded above (no base manifest at the merge-base).
+- **Reconciliation at `75f8c2e`.** One query over the sandbox: `silver_trips` 34730,
+  `distinct_trip_ids` 34730, `daily_trip_count` 34730, `monthly_trip_count` 34730,
+  `silver_revenue` 919500.62, `daily_revenue` 919500.62, `monthly_revenue` 919500.62,
+  `active_dates` 7, window `2024-01-08 .. 2024-01-14`.
+- **Build totals.** `Done. PASS=71 WARN=0 ERROR=0 SKIP=0` (9 models, 59 data tests, 3 unit
+  tests); `{"verb": "dbt check", ... "results": {"success": 9, "pass": 62}, "exit": 0}`.
+- **Slice 10 — commit and push.** Recorded below once the evidence commit is pushed.
+
+Limits: the daily mart has no `is_incomplete_period` flag by design, so only the monthly mart is
+edge-period tested; the extract is one week, so averages are exercised by unit tests, not by a
+full month.
+
 ## Frontier
 
-Slice 1 is next; nothing is built yet.
+No slice is open: every slice's check passed at `75f8c2e` and the evidence above is current at
+that commit. `verifying` is next when the request reaches it.

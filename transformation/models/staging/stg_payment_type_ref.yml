@@ -4,13 +4,17 @@ models:
   - name: stg_payment_type_ref
     description: >-
       One row per payment type code from `bronze.payment_type_ref`, renamed and cast to the
-      trip vocabulary's type. Left-joined onto trips, so a code with no entry keeps the trip
-      and a NULL description.
+      trip vocabulary's type. The code is published as `payment_type_id`, the name the code
+      carries on `int_taxi_trips`; the trip staging models keep the source's own `payment_type`
+      name. Left-joined onto trips, so a code with no entry keeps the trip and a NULL
+      description.
     config:
       access: protected
     columns:
-      - name: payment_type
-        description: Payment type code; join key to the trips' `payment_type`.
+      - name: payment_type_id
+        description: >-
+          Payment type code, published as `payment_type_id` to match the trip code on
+          `int_taxi_trips`; join key to that model's `payment_type_id`.
         data_type: bigint
         data_tests:
           - unique
@@ -21,7 +25,7 @@ models:
 
 unit_tests:
   - name: stg_payment_type_ref_renames_and_casts
-    description: Casts the INTEGER code to BIGINT and keeps the description.
+    description: Casts the INTEGER code to BIGINT, publishes it as `payment_type_id`, and keeps the description.
     model: stg_payment_type_ref
     given:
       - input: source('bronze', 'payment_type_ref')
@@ -30,5 +34,5 @@ unit_tests:
             payment_type_desc: 'Credit card'
     expect:
       rows:
-        - payment_type: 1
+        - payment_type_id: 1
           payment_type_desc: 'Credit card'

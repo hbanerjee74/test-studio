@@ -11,7 +11,7 @@ with trips as (
         cast(store_and_fwd_flag as varchar) as store_and_fwd_flag,
         cast(pickup_location_id as bigint) as pickup_location_id,
         cast(dropoff_location_id as bigint) as dropoff_location_id,
-        cast(payment_type as bigint) as payment_type,
+        cast(payment_type as bigint) as payment_type_id,
         cast(fare_amount as double) as fare_amount,
         cast(extra as double) as extra,
         cast(mta_tax as double) as mta_tax,
@@ -38,7 +38,7 @@ with trips as (
         cast(store_and_fwd_flag as varchar) as store_and_fwd_flag,
         cast(pickup_location_id as bigint) as pickup_location_id,
         cast(dropoff_location_id as bigint) as dropoff_location_id,
-        cast(payment_type as bigint) as payment_type,
+        cast(payment_type as bigint) as payment_type_id,
         cast(fare_amount as double) as fare_amount,
         cast(extra as double) as extra,
         cast(mta_tax as double) as mta_tax,
@@ -67,7 +67,7 @@ select
     cast(t.store_and_fwd_flag as varchar) as store_and_fwd_flag,
     cast(t.pickup_location_id as bigint) as pickup_location_id,
     cast(t.dropoff_location_id as bigint) as dropoff_location_id,
-    cast(t.payment_type as bigint) as payment_type,
+    cast(t.payment_type_id as bigint) as payment_type_id,
     cast(t.fare_amount as double) as fare_amount,
     cast(t.extra as double) as extra,
     cast(t.mta_tax as double) as mta_tax,
@@ -92,7 +92,7 @@ from trips as t
 left join {{ ref('stg_vendor_ref') }} as v
     on t.vendor_id = v.vendor_id
 left join {{ ref('stg_payment_type_ref') }} as p
-    on t.payment_type = p.payment_type
+    on t.payment_type_id = p.payment_type_id
 left join {{ ref('stg_rate_code_ref') }} as r
     on t.rate_code_id = r.rate_code_id
 left join {{ ref('stg_taxi_zone_lookup') }} as zu

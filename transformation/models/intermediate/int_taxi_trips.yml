@@ -7,7 +7,11 @@ models:
       left-joined to the four conformed lookups. The union keeps every trip — 34,730 rows, 34,049
       yellow and 681 green — and the left joins add the lookup descriptions without dropping a trip
       whose code has no entry or inventing a row for one. Negative totals are carried through as
-      recorded.
+      recorded. The payment code is renamed from the staging models' source-aligned `payment_type`
+      to `payment_type_id` here at the union, so it matches `stg_payment_type_ref`'s key.
+      The source publishes no natural trip key: a record is assumed unique per row, and
+      `tests/assert_int_taxi_trips_no_exact_duplicates.sql` enforces that assumption over the whole
+      column list rather than a key that does not exist.
     config:
       access: protected
     columns:
@@ -35,12 +39,17 @@ models:
         data_tests:
           - not_null
       - name: pickup_date
-        description: Calendar date of `pickup_at`, the date grain of the daily zone mart.
+        description: >-
+          Local wall-clock calendar date of the naive `pickup_at` timestamp (New York local time):
+          the source stores no offset, no timezone conversion is applied, so this is the local
+          service date. The date grain of the daily zone mart.
         data_type: date
         data_tests:
           - not_null
       - name: dropoff_date
-        description: Calendar date of `dropoff_at`.
+        description: >-
+          Local wall-clock calendar date of the naive `dropoff_at` timestamp (New York local time),
+          with no timezone conversion applied.
         data_type: date
         data_tests:
           - not_null
@@ -66,8 +75,10 @@ models:
         data_type: bigint
         data_tests:
           - not_null
-      - name: payment_type
-        description: Payment method code the trip was recorded with; join key to `stg_payment_type_ref`.
+      - name: payment_type_id
+        description: >-
+          Payment method code the trip was recorded with, renamed from the staging models'
+          `payment_type`; join key to `stg_payment_type_ref.payment_type_id`.
         data_type: bigint
       - name: fare_amount
         description: Metered fare in dollars before extras, taxes and tips.
@@ -196,9 +207,9 @@ unit_tests:
             vendor_name: 'Curb Mobility'
       - input: ref('stg_payment_type_ref')
         rows:
-          - payment_type: 1
+          - payment_type_id: 1
             payment_type_desc: 'Credit card'
-          - payment_type: 2
+          - payment_type_id: 2
             payment_type_desc: 'Cash'
       - input: ref('stg_rate_code_ref')
         rows:
@@ -230,7 +241,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 100
           dropoff_location_id: 132
-          payment_type: 1
+          payment_type_id: 1
           fare_amount: 12.0
           extra: 0.5
           mta_tax: 0.5
@@ -263,7 +274,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 132
           dropoff_location_id: 100
-          payment_type: 2
+          payment_type_id: 2
           fare_amount: 20.0
           extra: 0.0
           mta_tax: 0.5
@@ -318,7 +329,7 @@ unit_tests:
             vendor_name: 'Creative Mobile Technologies'
       - input: ref('stg_payment_type_ref')
         rows:
-          - payment_type: 1
+          - payment_type_id: 1
             payment_type_desc: 'Credit card'
       - input: ref('stg_rate_code_ref')
         rows:
@@ -348,7 +359,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 100
           dropoff_location_id: 132
-          payment_type: 1
+          payment_type_id: 1
           fare_amount: 12.0
           extra: 0.5
           mta_tax: 0.5
@@ -425,9 +436,9 @@ unit_tests:
             vendor_name: 'Curb Mobility'
       - input: ref('stg_payment_type_ref')
         rows:
-          - payment_type: 1
+          - payment_type_id: 1
             payment_type_desc: 'Credit card'
-          - payment_type: 2
+          - payment_type_id: 2
             payment_type_desc: 'Cash'
       - input: ref('stg_rate_code_ref')
         rows:
@@ -459,7 +470,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 100
           dropoff_location_id: 100
-          payment_type: 1
+          payment_type_id: 1
           fare_amount: 12.0
           extra: 0.5
           mta_tax: 0.5
@@ -492,7 +503,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 132
           dropoff_location_id: 100
-          payment_type: 2
+          payment_type_id: 2
           fare_amount: 20.0
           extra: 0.0
           mta_tax: 0.5
@@ -548,7 +559,7 @@ unit_tests:
             vendor_name: 'Curb Mobility'
       - input: ref('stg_payment_type_ref')
         rows:
-          - payment_type: 1
+          - payment_type_id: 1
             payment_type_desc: 'Credit card'
       - input: ref('stg_rate_code_ref')
         rows:
@@ -578,7 +589,7 @@ unit_tests:
           store_and_fwd_flag: 'N'
           pickup_location_id: 100
           dropoff_location_id: 132
-          payment_type: null
+          payment_type_id: null
           fare_amount: 7.5
           extra: 0.0
           mta_tax: 0.5

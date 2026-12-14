@@ -283,6 +283,9 @@ kinds: [transformation]
 - **Check:** `vdbt build --model fct_taxi_trips_daily_zone`.
 - **Acceptance (`R-04`, `R-06`):** 909 rows over 7 dates, revenue 919,500.62, coverage 33,167, no NULL
   zone key, `min(pickup_date)`/`max(pickup_date)` 2024-01-08 / 2024-01-14, grain test passes.
+- **Status:** done — `vdbt build --model fct_taxi_trips_daily_zone` `CHECKED`, exit 0
+  (`PASS=60 WARN=0 ERROR=0`); 909 rows, 7 dates, revenue 919,500.62, coverage 33,167, trips 34,730,
+  0 null zone keys or zone names, dates `2024-01-08`..`2024-01-14` (see `verification.md`).
 - **Commit:** SQL, YAML, singular test.
 
 ### S-07 — `fct_taxi_trips_monthly_service`

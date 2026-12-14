@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: fct_taxi_trips_daily_zone
+    description: >-
+      Daily revenue by pickup zone, with the yellow and green services pooled into the same row. One
+      row per pickup date and pickup zone id that holds at least one trip; a date or zone with no
+      trips publishes no row. Revenue is the signed sum of `total_amount`, so a negative trip reduces
+      the day's revenue rather than being excluded, and `trips_with_passenger_count` publishes how
+      much of the trip count carries a passenger count at all.
+    config:
+      access: public
+      contract:
+        enforced: true
+    columns:
+      - name: pickup_date
+        description: Calendar date of the trip's pickup.
+        data_type: date
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        description: TLC taxi zone id the trip started in; the zone half of the grain.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: pickup_zone
+        description: TLC zone name of the pickup zone, from the conformed silver lookup column.
+        data_type: varchar
+      - name: pickup_borough
+        description: New York City borough of the pickup zone.
+        data_type: varchar
+      - name: trip_count
+        description: Number of trips picked up in this zone on this date, both services pooled.
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue
+        description: >-
+          Signed sum of `total_amount` over those trips, including negative amounts as recorded.
+        data_type: double
+        data_tests:
+          - not_null
+      - name: trips_with_passenger_count
+        description: >-
+          How many of those trips carry a passenger count; the coverage of the passenger-count
+          measure beside the trip count.
+        data_type: bigint
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: fct_taxi_trips_daily_zone_pools_services_and_keeps_negatives
+    description: >-
+      Two services and one negative trip on the same date and zone collapse into one row whose
+      revenue is the signed sum and whose coverage counts only the trips with a passenger count.
+    model: fct_taxi_trips_daily_zone
+    given:
+      - input: ref('int_taxi_trips')
+        rows:
+          - service_type: 'yellow'
+            pickup_date: '2024-01-08'
+            pickup_location_id: 100
+            pickup_zone: 'Garment District'
+            pickup_borough: 'Manhattan'
+            passenger_count: 2
+            total_amount: 20.0
+          - service_type: 'green'
+            pickup_date: '2024-01-08'
+            pickup_location_id: 100
+            pickup_zone: 'Garment District'
+            pickup_borough: 'Manhattan'
+            passenger_count: 1
+            total_amount: 10.5
+          - service_type: 'yellow'
+            pickup_date: '2024-01-08'
+            pickup_location_id: 100
+            pickup_zone: 'Garment District'
+            pickup_borough: 'Manhattan'
+            passenger_count: null
+            total_amount: -5.5
+    expect:
+      rows:
+        - pickup_date: '2024-01-08'
+          pickup_location_id: 100
+          pickup_zone: 'Garment District'
+          pickup_borough: 'Manhattan'
+          trip_count: 3
+          revenue: 25.0
+          trips_with_passenger_count: 2

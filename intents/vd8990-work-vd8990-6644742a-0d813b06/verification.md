@@ -108,3 +108,26 @@ intent: 0d813b06-7492-4929-843f-87a2503f948f
 - Raised: none.
 - Limits: `access: protected` is set (S-08 completes the contract slice); no uniqueness contract, per
   D-05 — grain is proven by the conservation test rather than a key.
+
+### S-06 — `fct_taxi_trips_daily_zone`
+
+- Artifact: `transformation/models/marts/fct_taxi_trips_daily_zone.sql`,
+  `fct_taxi_trips_daily_zone.yml`,
+  `transformation/tests/assert_fct_taxi_trips_daily_zone_grain_unique.sql`.
+- Design: D-08, D-11, D-12, D-13; reads `ref('int_taxi_trips')` only, groups by `pickup_date` and
+  `pickup_location_id` with both services pooled, takes `revenue` as `sum(total_amount)` including
+  negatives and `trips_with_passenger_count` as `count(passenger_count)`, and takes the zone
+  attributes from the conformed silver columns. `materialized: table`, `+schema: gold`,
+  `access: public`, `contract: { enforced: true }`, a `data_type` on all seven columns, and no zero row
+  for a date/zone without trips.
+- Check: `vdbt build --model fct_taxi_trips_daily_zone` `CHECKED`, exit 0; `dbt` exited 0;
+  `Done. PASS=60 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=60` (11 unit tests, 41 data tests,
+  1 table model, 7 view models); `DESTINATION_OK`.
+- Acceptance (`R-04`, `R-06`): `row_count` 909 over `date_count` 7 — the profiled daily-zone grain;
+  `total_revenue` 919,500.62; `passenger_coverage` 33,167; `total_trips` 34,730 (conservation against
+  S-05); `null_zone_key` 0 and `null_zone_name` 0; `min_pickup_date` `2024-01-08`,
+  `max_pickup_date` `2024-01-14`. The singular grain test found no duplicate
+  (`pickup_date`, `pickup_location_id`).
+- Raised: none.
+- Limits: `pickup_zone`/`pickup_borough` are descriptions and carry no `not_null`, as planned — they
+  are checked in acceptance instead (0 null zone names).
